@@ -215,6 +215,8 @@ export const copy = {
     wardrobeIncomplete: "Tambahkan setidaknya satu atasan dan satu bawahan agar AVÉRA bisa memadukan.",
     missingTopsOnly: "Lemarimu belum punya atasan. Tambahkan minimal satu atasan dulu.",
     missingBottomsOnly: "Lemarimu belum punya bawahan. Tambahkan minimal satu bawahan dulu.",
+    missingHijabOnly:
+      "Untuk preferensi Wanita Berhijab, tambahkan setidaknya satu hijab di Lemari agar AVÉRA bisa memadukannya.",
     loading: "AVÉRA sedang memadukan outfitmu…",
     selectedItemsLabel: "Pakaian yang dipilih",
     reasonLabel: "Alasan padu padan",

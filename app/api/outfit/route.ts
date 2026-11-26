@@ -352,6 +352,12 @@ export async function POST(
   if (!hasTop || !hasBottom) {
     return errorJson("WARDROBE_TOO_SMALL", copy.apiErrors.wardrobeTooSmall, 400);
   }
+  if (
+    body.profile.segment === "hijab" &&
+    !body.wardrobe.some((i) => i.category === "hijab")
+  ) {
+    return errorJson("WARDROBE_TOO_SMALL", copy.ideas.missingHijabOnly, 400);
+  }
 
   // 4. Pastikan kunci API tersedia di server lalu panggil Gemini.
   const apiKey = process.env.GEMINI_API_KEY?.trim();

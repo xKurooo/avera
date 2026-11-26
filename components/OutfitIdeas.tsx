@@ -93,12 +93,13 @@ export default function OutfitIdeas({
   const [history, setHistory] = useState<string[][]>([]);
 
   const available = availableModes(profile);
+  const needsHijab = profile.segment === "hijab";
   // Untuk segmen Pria & Wanita (tanpa hijab), item berkategori hijab tidak diikutkan ke AI.
-  const eligibleItems =
-    profile.segment === "hijab" ? items : items.filter((i) => i.category !== "hijab");
+  const eligibleItems = needsHijab ? items : items.filter((i) => i.category !== "hijab");
   const hasTop = eligibleItems.some((i) => i.category === "atasan");
   const hasBottom = eligibleItems.some((i) => i.category === "bawahan");
-  const wardrobeReady = hasTop && hasBottom;
+  const hasHijab = eligibleItems.some((i) => i.category === "hijab");
+  const wardrobeReady = hasTop && hasBottom && (!needsHijab || hasHijab);
   const quotaReached = usedToday >= AI_DAILY_LIMIT;
 
   const activePalette = mode ? buildPalette(mode, profile) : [];
@@ -112,7 +113,8 @@ export default function OutfitIdeas({
   const wardrobeMissingText = (): string => {
     if (!hasTop && !hasBottom) return copy.ideas.wardrobeIncomplete;
     if (!hasTop) return copy.ideas.missingTopsOnly;
-    return copy.ideas.missingBottomsOnly;
+    if (!hasBottom) return copy.ideas.missingBottomsOnly;
+    return copy.ideas.missingHijabOnly;
   };
 
   const requestOutfit = async (previousOutfits: string[][]) => {
