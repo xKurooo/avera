@@ -44,11 +44,11 @@ export default function ColorPalette({
   return (
     <section className="rise-in space-y-6">
       {/* Kepala tab + pemilih mode cepat */}
-      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
+      <div className="glass-2 rounded-[32px] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-serif text-[32px] leading-tight sm:text-[44px]">
-              {copy.palette.title} <em>{copy.palette.titleItalic}</em>
+              {copy.palette.title} <em className="text-caramel">{copy.palette.titleItalic}</em>
             </h1>
           </div>
           <p className="text-sm">{copy.palette.offlineNote}</p>

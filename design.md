@@ -92,12 +92,9 @@ Setiap panel kaca terdiri dari:
 4. Kilau dalam tipis di tepi atas (`inset 0 1px 0 rgba(255,255,255,0.5)`).
 5. Bayangan lembut hangat (`0 12px 40px rgba(68,45,28,0.18)`), **bukan** hitam.
 
-### 4.3 Latar ("Dune")
-Kaca hanya terlihat bagus jika ada sesuatu di belakangnya. Latar dibuat **murni CSS**, tanpa gambar:
-- Dasar gradasi vertikal: Ivory/Batter di atas menuju Caramel di tengah lalu Cocoa di bawah (suasana senja gurun seperti referensi).
-- 3 sampai 4 **gelembung bundar buram** (lingkaran besar, blur tinggi) warna Olive, Caramel, dan Batter yang melayang pelan, sebagai pengganti gelembung bening di referensi.
-- Lapisan butiran halus (*grain*) opasitas 4-6% agar tidak terlihat datar (opsional).
-- Latar `position: fixed` agar tidak ikut bergulir dan kaca selalu punya sesuatu di belakangnya.
+### 4.3 Latar ("Dune" / Ruang Hangat)
+Kaca hanya terlihat bagus jika ada cahaya dan bayangan objek di belakangnya:
+- Menggunakan foto latar ruang hangat bercahaya matahari (`/bg-avera.jpg` di folder `public/`) yang ditetapkan sebagai latar tetap (`position: fixed`, `background-size: cover`) dengan lapisan penghangat tipis, ditambah bola kaca bening dekoratif (`.glass-orb`) untuk memperkuat pembiasan *liquid glass*.
 
 ### 4.4 Aturan performa dan cadangan
 - Maksimal **tiga lapis kaca** terlihat sekaligus. Kaca di dalam kaca di dalam kaca berat dan keruh.

@@ -349,23 +349,27 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
 
       {/* Sambutan 1-klik saat pengguna belum memilih preferensi gaya (Pria / Wanita / Wanita Berhijab). */}
       {needsSegmentOnboarding && (
-        <section className="glass-2 rise-in mb-6 rounded-[28px] p-6 sm:p-8">
-          <p className="label-caps">{copy.onboarding.badge}</p>
-          <h1 className="mt-2 font-serif text-[32px] leading-tight sm:text-[44px]">
+        <section className="glass-2 rise-in mb-6 rounded-[32px] p-6 sm:p-8">
+          <div className="flex items-center gap-2">
+            <p className="label-caps">{copy.onboarding.badge}</p>
+            <span className="h-1.5 w-1.5 rounded-full bg-caramel" aria-hidden="true" />
+          </div>
+          <h1 className="mt-1.5 font-serif text-[32px] leading-tight sm:text-[44px]">
             {copy.onboarding.title}
           </h1>
           <p className="mt-2 max-w-2xl">{copy.onboarding.subtitle}</p>
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <hr className="glass-divider my-5 border-t" />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {STYLE_SEGMENTS.map((seg) => (
               <button
                 key={seg}
                 type="button"
                 onClick={() => void handleUpdateProfile({ ...profile, segment: seg })}
-                className="card-flat flex flex-col justify-between rounded-[22px] p-5 text-left transition-all hover:-translate-y-0.5 hover:bg-ivory/85"
+                className="card-flat flex flex-col justify-between rounded-[22px] p-5 text-left transition-all hover:-translate-y-0.5 hover:bg-ivory/75"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-serif text-2xl">{copy.segments[seg]}</span>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-wine text-ivory">
+                  <span className="icon-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                     <ArrowUpRight size={17} strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </div>
@@ -378,20 +382,33 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
 
       {/* Pengantar hanya tampil saat segmen sudah dipilih namun lemari masih kosong. */}
       {isEmpty && (
-        <section className="glass-2 rise-in mb-6 rounded-[28px] p-6 sm:p-8">
-          <h1 className="font-serif text-[44px] leading-none sm:text-[64px]">{copy.brand}</h1>
-          <p className="mt-3 font-serif text-2xl italic sm:text-[28px]">{copy.tagline}</p>
-          <p className="mt-2 max-w-xl">{copy.intro}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" className="btn-primary" onClick={startWardrobe}>
-              {copy.buttons.startWardrobe}
-              <ArrowUpRight size={18} strokeWidth={1.5} aria-hidden="true" />
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => void loadSample()}>
-              {copy.buttons.useSample}
-            </button>
+        <section className="glass-2 rise-in mb-6 rounded-[32px] p-6 sm:p-8">
+          <div className="flex items-center gap-3.5">
+            <div
+              aria-hidden="true"
+              className="capsule-solid flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-serif text-2xl text-cocoa"
+            >
+              A
+            </div>
+            <p className="label-caps tracking-[0.18em]">{copy.brand}</p>
           </div>
-          <p className="mt-4 text-sm">{copy.privacy}</p>
+          <h1 className="mt-4 font-serif text-[36px] leading-tight sm:text-[52px]">
+            {copy.tagline}
+          </h1>
+          <p className="mt-2 max-w-xl text-lg">{copy.intro}</p>
+          <hr className="glass-divider my-6 border-t" />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm">{copy.privacy}</p>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className="btn-secondary" onClick={() => void loadSample()}>
+                {copy.buttons.useSample}
+              </button>
+              <button type="button" className="btn-primary" onClick={startWardrobe}>
+                {copy.buttons.startWardrobe}
+                <ArrowUpRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         </section>
       )}
 

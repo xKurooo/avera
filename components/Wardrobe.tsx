@@ -226,11 +226,11 @@ export default function Wardrobe({
   return (
     <section className="rise-in">
       {/* Kepala tab: judul, jumlah item, tombol Pilih, dan filter kategori. */}
-      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
+      <div className="glass-2 rounded-[32px] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-serif text-[32px] leading-tight sm:text-[44px]">
-              {copy.wardrobe.title} <em>{copy.wardrobe.titleItalic}</em>
+              {copy.wardrobe.title} <em className="text-caramel">{copy.wardrobe.titleItalic}</em>
             </h1>
           </div>
           {loaded && !loadError && (

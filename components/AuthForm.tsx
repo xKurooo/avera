@@ -93,15 +93,32 @@ export default function AuthForm() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <section className="glass-2 rise-in w-full max-w-[420px] rounded-[28px] p-6 sm:p-8">
-        <p className="font-serif text-[44px] leading-none">{copy.brand}</p>
-        <p className="mt-2 font-serif text-xl italic">{copy.tagline}</p>
+      <section className="glass-2 rise-in w-full max-w-[440px] rounded-[32px] p-6 sm:p-8">
+        {/* Header monogram kaca ala referensi liquid glass */}
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-hidden="true"
+            className="capsule-solid flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-serif text-3xl text-cocoa"
+          >
+            A
+          </div>
+          <div>
+            <p className="label-caps tracking-[0.2em]">{copy.brand}</p>
+            <p className="mt-0.5 text-sm opacity-85">{copy.tagline}</p>
+          </div>
+        </div>
 
-        <h1 className="mt-6 font-serif text-2xl sm:text-[28px]">
+        <div className="mt-6 flex items-center gap-2">
+          <span className="label-caps">{copy.auth.accountLabel}</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-caramel" aria-hidden="true" />
+        </div>
+        <h1 className="mt-1 font-serif text-3xl sm:text-[36px] leading-tight">
           {isLogin ? copy.auth.loginTitle : copy.auth.signupTitle}
         </h1>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
+        <hr className="glass-divider my-5 border-t" />
+
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label htmlFor="auth-email" className="label-caps block">
               {copy.auth.email}

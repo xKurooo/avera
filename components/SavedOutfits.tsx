@@ -121,11 +121,11 @@ export default function SavedOutfits({
   return (
     <section className="rise-in space-y-6">
       {/* Kepala tab */}
-      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
+      <div className="glass-2 rounded-[32px] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="font-serif text-[32px] leading-tight sm:text-[44px]">
-              {copy.saved.title} <em>{copy.saved.titleItalic}</em>
+              {copy.saved.title} <em className="text-caramel">{copy.saved.titleItalic}</em>
             </h1>
           </div>
           <p className="label-caps pb-1" aria-live="polite">

@@ -1,7 +1,7 @@
 "use client";
 
 // Tab Ide Outfit: meminta AI memilih satu outfit harian dari lemari pengguna,
-// menampilkannya di Papan Outfit 2D, dan menyimpannya ke database lewat halaman utama.
+// menampilkannya di Manekin 3D di dalam kartu Liquid Glass bening, dan menyimpannya ke database.
 
 import { useState } from "react";
 import {
@@ -14,6 +14,7 @@ import {
   Gem,
   Info,
   LoaderCircle,
+  Palette,
   RefreshCw,
   Shirt,
   Sparkles,
@@ -94,7 +95,6 @@ export default function OutfitIdeas({
 
   const available = availableModes(profile);
   const needsHijab = profile.segment === "hijab";
-  // Untuk segmen Pria & Wanita (tanpa hijab), item berkategori hijab tidak diikutkan ke AI.
   const eligibleItems = needsHijab ? items : items.filter((i) => i.category !== "hijab");
   const hasTop = eligibleItems.some((i) => i.category === "atasan");
   const hasBottom = eligibleItems.some((i) => i.category === "bawahan");
@@ -132,7 +132,6 @@ export default function OutfitIdeas({
       mode,
       profile,
       palette: activePalette,
-      // Foto tidak pernah dikirim ke server (prd.md 8.1).
       wardrobe: eligibleItems.map((item) => ({
         id: item.id,
         name: item.name,
@@ -155,7 +154,6 @@ export default function OutfitIdeas({
       const data = (await response.json()) as OutfitSuccessResponse | OutfitErrorResponse;
       if (!response.ok || !("outfit" in data)) {
         if (response.status === 429) {
-          // Segarkan angka jatah dari server (misalnya kuota habis karena dipakai di perangkat lain).
           onOutfitGenerated();
         }
         const message =
@@ -175,7 +173,6 @@ export default function OutfitIdeas({
     }
   };
 
-  // Mengambil detail item lemari sesuai urutan kategori.
   const selectedItems: WardrobeItem[] = result
     ? result.itemIds
         .map((id) => items.find((i) => i.id === id))
@@ -207,12 +204,12 @@ export default function OutfitIdeas({
 
   return (
     <section className="rise-in space-y-6">
-      {/* Kepala tab + pemilih mode (3 chip besar) */}
-      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
+      {/* Kepala tab + pemilih mode (3 chip kaca) */}
+      <div className="glass-2 rounded-[32px] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="font-serif text-[32px] leading-tight sm:text-[44px]">
-              {copy.ideas.title} <em>{copy.ideas.titleItalic}</em>
+              {copy.ideas.title} <em className="text-caramel">{copy.ideas.titleItalic}</em>
             </h1>
           </div>
           <p className="label-caps pb-1" aria-live="polite">
@@ -242,7 +239,7 @@ export default function OutfitIdeas({
                   selected
                     ? "border-cocoa bg-cocoa text-ivory on-dark"
                     : enabled
-                      ? "card-flat text-cocoa hover:bg-ivory/80"
+                      ? "card-flat text-cocoa hover:bg-ivory/75"
                       : "card-flat cursor-not-allowed text-cocoa opacity-60"
                 }`}
               >
@@ -254,10 +251,10 @@ export default function OutfitIdeas({
         </div>
       </div>
 
-      {/* Keadaan 1: Profil gaya belum diisi sama sekali */}
+      {/* Keadaan 1: Profil gaya belum diisi */}
       {!mode && (
-        <div className="glass-2 flex flex-col items-center rounded-[28px] p-8 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ivory/80">
+        <div className="glass-2 flex flex-col items-center rounded-[32px] p-8 text-center">
+          <span className="icon-orb flex h-12 w-12 items-center justify-center rounded-full">
             <Sparkles size={22} strokeWidth={1.5} aria-hidden="true" />
           </span>
           <p className="mt-4 font-serif text-2xl">{copy.ideas.missingProfileTitle}</p>
@@ -269,13 +266,13 @@ export default function OutfitIdeas({
         </div>
       )}
 
-      {/* Keadaan 2: Lemari belum punya minimal 1 atasan dan 1 bawahan */}
+      {/* Keadaan 2: Lemari belum lengkap sesuai segmen */}
       {mode && !wardrobeReady && (
-        <div className="glass-2 flex flex-col items-center rounded-[28px] p-8 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ivory/80">
+        <div className="glass-2 flex flex-col items-center rounded-[32px] p-8 text-center">
+          <span className="icon-orb flex h-12 w-12 items-center justify-center rounded-full">
             <Shirt size={22} strokeWidth={1.5} aria-hidden="true" />
           </span>
-          <p className="mt-4 font-serif text-2xl">{wardrobeMissingText()}</p>
+          <p className="mt-4 font-serif text-2xl max-w-lg">{wardrobeMissingText()}</p>
           <button type="button" className="btn-primary mt-5" onClick={onOpenWardrobe}>
             {copy.buttons.openWardrobe}
             <ArrowUpRight size={18} strokeWidth={1.5} aria-hidden="true" />
@@ -283,9 +280,9 @@ export default function OutfitIdeas({
         </div>
       )}
 
-      {/* Keadaan 3: Kartu utama glass-dark dengan Papan Outfit 2D di kiri/atas */}
+      {/* Keadaan 3: Kartu utama Liquid Glass Bening ala referensi + Manekin 3D */}
       {mode && wardrobeReady && (
-        <div className="glass-dark rounded-[28px] p-6 sm:p-8">
+        <div className="glass-2 rounded-[32px] p-6 sm:p-8">
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_1fr] lg:gap-8">
             <div className="flex flex-col items-center">
               <OutfitBoard
@@ -295,36 +292,37 @@ export default function OutfitIdeas({
               />
             </div>
 
-            <div className="flex min-h-full flex-col justify-between space-y-6">
+            <div className="flex min-h-full flex-col justify-between space-y-5">
               {loading && (
                 <div role="status" aria-live="polite" className="py-8">
-                  <p className="font-serif text-2xl sm:text-[28px]">{copy.ideas.loading}</p>
+                  <div className="flex items-center gap-3">
+                    <LoaderCircle
+                      size={24}
+                      strokeWidth={1.75}
+                      className="animate-spin text-caramel"
+                      aria-hidden="true"
+                    />
+                    <p className="font-serif text-2xl sm:text-[28px]">{copy.ideas.loading}</p>
+                  </div>
                   <p className="mt-2 text-sm opacity-85">{copy.ideas.privacyNote}</p>
                 </div>
               )}
 
               {!loading && errorMessage && (
-                <div
-                  role="alert"
-                  className="rounded-[20px] border border-ivory/30 bg-ivory/10 p-5 text-ivory"
-                >
-                  <p className="font-medium">{errorMessage}</p>
+                <div role="alert" className="card-flat rounded-[22px] p-5">
+                  <p className="font-medium text-danger">{errorMessage}</p>
                   <div className="mt-4 flex flex-wrap gap-3">
                     {!quotaReached && (
                       <button
                         type="button"
-                        className="btn-primary on-dark"
+                        className="btn-primary"
                         onClick={() => requestOutfit(history)}
                       >
                         <RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />
                         {copy.buttons.retry}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={onOpenPalette}
-                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-ivory/40 px-5 font-semibold text-ivory hover:bg-ivory/15 on-dark"
-                    >
+                    <button type="button" onClick={onOpenPalette} className="btn-secondary">
                       {copy.buttons.openPalette}
                     </button>
                   </div>
@@ -333,28 +331,29 @@ export default function OutfitIdeas({
 
               {!loading && !result && !errorMessage && (
                 <div className="py-4">
-                  <p className="font-serif text-2xl sm:text-[28px]">{copy.ideas.initialTitle}</p>
+                  <div className="flex items-center gap-2">
+                    <span className="label-caps">{copy.modes[mode]}</span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-caramel" aria-hidden="true" />
+                  </div>
+                  <p className="mt-1.5 font-serif text-3xl sm:text-[36px] leading-tight">
+                    {copy.ideas.initialTitle}
+                  </p>
                   <p className="mt-2 max-w-md opacity-90">{copy.ideas.initialBody}</p>
-                  <div className="mt-6 flex flex-wrap items-center gap-3">
+
+                  <hr className="glass-divider my-6 border-t" />
+
+                  <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      className="btn-primary on-dark"
+                      className="btn-primary"
                       disabled={quotaReached}
                       onClick={() => requestOutfit([])}
                     >
                       {copy.buttons.generateOutfit}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={copy.buttons.generateOutfit}
-                      disabled={quotaReached}
-                      onClick={() => requestOutfit([])}
-                      className="flex h-12 w-12 items-center justify-center rounded-full bg-ivory text-cocoa transition-transform hover:-translate-y-0.5 disabled:opacity-50 on-dark"
-                    >
-                      <ArrowUpRight size={20} strokeWidth={1.75} aria-hidden="true" />
+                      <ArrowUpRight size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </div>
-                  <p className="mt-3 text-xs opacity-85">
+                  <p className="mt-3 text-xs opacity-80">
                     {quotaReached
                       ? copy.ideas.quotaReached
                       : copy.ideas.quotaStatus(usedToday, AI_DAILY_LIMIT)}
@@ -365,7 +364,10 @@ export default function OutfitIdeas({
               {!loading && result && (
                 <div className="space-y-5">
                   <div>
-                    <p className="label-caps">{copy.ideas.selectedItemsLabel}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="label-caps">{copy.ideas.selectedItemsLabel}</p>
+                      <span className="h-1.5 w-1.5 rounded-full bg-caramel" aria-hidden="true" />
+                    </div>
                     <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {selectedItems.map((item) => {
                         const light = isLightColor(item.colorHex);
@@ -376,7 +378,7 @@ export default function OutfitIdeas({
                         return (
                           <li
                             key={item.id}
-                            className="flex items-center gap-3 rounded-[20px] border border-ivory/25 bg-ivory/10 p-3"
+                            className="card-flat flex items-center gap-3 rounded-[20px] p-3"
                           >
                             {item.photo ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -387,7 +389,7 @@ export default function OutfitIdeas({
                               />
                             ) : (
                               <span
-                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-ivory/40"
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ivory/75 shadow-sm"
                                 style={{ backgroundColor: item.colorHex }}
                                 aria-hidden="true"
                               >
@@ -399,7 +401,7 @@ export default function OutfitIdeas({
                             )}
                             <div className="min-w-0">
                               <p className="truncate font-semibold leading-tight">{item.name}</p>
-                              <p className="mt-0.5 text-xs opacity-85">
+                              <p className="mt-0.5 text-xs opacity-80">
                                 {subLabel} · {item.colorName}
                                 {item.note ? ` · ${item.note}` : ""}
                               </p>
@@ -410,70 +412,88 @@ export default function OutfitIdeas({
                     </ul>
                   </div>
 
-                  <div className="rounded-[20px] border border-ivory/25 bg-ivory/10 p-4">
-                    <p className="label-caps">{copy.ideas.reasonLabel}</p>
-                    <p className="mt-1.5">{result.reason}</p>
-                  </div>
-
-                  <div className="rounded-[20px] border border-ivory/25 bg-ivory/10 p-4">
-                    <p className="label-caps">{copy.ideas.paletteNoteLabel}</p>
-                    <p className="mt-1.5">{result.paletteNote}</p>
-                    {activePalette.length > 0 && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ivory/15 pt-3">
-                        {activePalette.map((c) => (
-                          <span
-                            key={`${c.source}-${c.hex}`}
-                            className="flex items-center gap-1.5 rounded-full bg-ivory/15 py-1 pl-1.5 pr-3 text-xs"
-                          >
-                            <span
-                              className="swatch h-4 w-4"
-                              style={{ backgroundColor: c.hex }}
-                              aria-hidden="true"
-                            />
-                            <span>{c.name}</span>
-                          </span>
-                        ))}
+                  {/* Dua kotak info bergaya kapsul kaca dalam (seperti di referensi liquid glass) */}
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="card-flat flex items-start gap-3 rounded-[22px] p-4">
+                      <span className="icon-orb mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
+                        <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="label-caps">{copy.ideas.reasonLabel}</p>
+                        <p className="mt-1 text-sm leading-relaxed">{result.reason}</p>
                       </div>
-                    )}
+                    </div>
+
+                    <div className="card-flat flex items-start gap-3 rounded-[22px] p-4">
+                      <span className="icon-orb mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
+                        <Palette size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="label-caps">{copy.ideas.paletteNoteLabel}</p>
+                        <p className="mt-1 text-sm leading-relaxed">{result.paletteNote}</p>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      disabled={savedCurrent || savingOutfit}
-                      onClick={handleSave}
-                      className="btn-primary on-dark"
-                    >
-                      {savingOutfit ? (
-                        <LoaderCircle
-                          size={18}
-                          strokeWidth={1.5}
-                          className="animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : savedCurrent ? (
-                        <Check size={18} strokeWidth={2} aria-hidden="true" />
-                      ) : (
-                        <Bookmark size={18} strokeWidth={1.5} aria-hidden="true" />
-                      )}
-                      {savedCurrent ? copy.buttons.savedAlready : copy.buttons.saveOutfit}
-                    </button>
+                  {activePalette.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activePalette.map((c) => (
+                        <span
+                          key={`${c.source}-${c.hex}`}
+                          className="capsule-solid flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3 text-xs font-medium"
+                        >
+                          <span
+                            className="swatch h-4 w-4"
+                            style={{ backgroundColor: c.hex }}
+                            aria-hidden="true"
+                          />
+                          <span>{c.name}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
-                    <button
-                      type="button"
-                      disabled={quotaReached}
-                      onClick={() => requestOutfit(history)}
-                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-ivory/45 bg-ivory/15 px-6 font-semibold text-ivory transition-colors hover:bg-ivory/25 disabled:opacity-50 on-dark"
-                    >
-                      <RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />
-                      {copy.buttons.tryAnother}
-                    </button>
+                  <hr className="glass-divider border-t" />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs opacity-80">
+                      {quotaReached
+                        ? copy.ideas.quotaReached
+                        : copy.ideas.quotaStatus(usedToday, AI_DAILY_LIMIT)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={quotaReached}
+                        onClick={() => requestOutfit(history)}
+                        className="btn-secondary"
+                      >
+                        <RefreshCw size={17} strokeWidth={1.6} aria-hidden="true" />
+                        {copy.buttons.tryAnother}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={savedCurrent || savingOutfit}
+                        onClick={handleSave}
+                        className="btn-primary"
+                      >
+                        {savingOutfit ? (
+                          <LoaderCircle
+                            size={18}
+                            strokeWidth={1.5}
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : savedCurrent ? (
+                          <Check size={18} strokeWidth={2} aria-hidden="true" />
+                        ) : (
+                          <Bookmark size={18} strokeWidth={1.6} aria-hidden="true" />
+                        )}
+                        {savedCurrent ? copy.buttons.savedAlready : copy.buttons.saveOutfit}
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-xs opacity-85">
-                    {quotaReached
-                      ? copy.ideas.quotaReached
-                      : copy.ideas.quotaStatus(usedToday, AI_DAILY_LIMIT)}
-                  </p>
                 </div>
               )}
             </div>

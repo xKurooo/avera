@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* =========================================================
-   Token warna AVÉRA (design.md bagian 3 dan 15.1).
-   Kode warna antarmuka hanya boleh ditulis di berkas ini.
+   Token warna & Liquid Glass AVÉRA (design.md + referensi liquid glass).
+   Kode warna antarmuka hanya ditulis di berkas ini.
    ========================================================= */
 :root {
   /* palet inti */
@@ -15,15 +15,48 @@
   --ivory: #F8F1E3;
   --olive-deep: #5F5A3A;
   --danger: #A23B22;
-  --line: rgba(255, 255, 255, 0.35);
-  /* kaca */
-  --glass-1: rgba(248, 241, 227, 0.40);
-  --glass-2: rgba(248, 241, 227, 0.60);
-  --glass-dark: rgba(68, 45, 28, 0.75);
-  --glass-solid: rgba(248, 241, 227, 0.92);
-  --glass-dark-solid: rgba(68, 45, 28, 0.92);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 12px 40px rgba(68, 45, 28, 0.18);
-  --blur: 24px;
+  --line: rgba(255, 255, 255, 0.62);
+  --line-soft: rgba(255, 255, 255, 0.48);
+
+  /* Permukaan Liquid Glass: gradasi bening berembun dengan pembiasan hangat */
+  --glass-1: linear-gradient(
+    135deg,
+    rgba(255, 252, 246, 0.48) 0%,
+    rgba(246, 236, 220, 0.26) 55%,
+    rgba(232, 214, 190, 0.36) 100%
+  );
+  --glass-2: linear-gradient(
+    140deg,
+    rgba(255, 253, 248, 0.56) 0%,
+    rgba(246, 236, 221, 0.34) 52%,
+    rgba(229, 211, 186, 0.44) 100%
+  );
+  --glass-dark: linear-gradient(
+    145deg,
+    rgba(88, 58, 36, 0.72) 0%,
+    rgba(58, 37, 23, 0.80) 55%,
+    rgba(72, 46, 29, 0.76) 100%
+  );
+  --glass-solid: rgba(248, 241, 227, 0.93);
+  --glass-dark-solid: rgba(68, 45, 28, 0.93);
+
+  /* Specular Rim (kilau bibir kaca cembung atas-kiri & pantulan bawah + bayangan mengambang) */
+  --glass-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.52),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.34),
+    inset 0 0 26px rgba(255, 250, 242, 0.24),
+    0 22px 52px rgba(62, 40, 22, 0.16),
+    0 4px 14px rgba(62, 40, 22, 0.07);
+
+  --glass-dark-shadow:
+    inset 0 1.5px 1px rgba(255, 248, 236, 0.52),
+    inset 1px 0 1px rgba(255, 248, 236, 0.26),
+    inset 0 -1.5px 2px rgba(255, 240, 220, 0.18),
+    0 24px 56px rgba(42, 26, 14, 0.28),
+    0 6px 16px rgba(42, 26, 14, 0.12);
+
+  --blur: 22px;
 }
 
 /* Blur di ponsel dibatasi 16 px agar tetap ringan (design.md 4.4). */
@@ -31,7 +64,7 @@
   :root { --blur: 16px; }
 }
 
-/* Mendaftarkan token agar bisa dipakai sebagai kelas Tailwind, misalnya bg-wine atau text-cocoa. */
+/* Mendaftarkan token agar bisa dipakai sebagai kelas Tailwind. */
 @theme inline {
   --color-batter: var(--batter);
   --color-caramel: var(--caramel);
@@ -58,88 +91,126 @@ body {
 }
 
 /* =========================================================
-   Latar "Dune": gradasi senja + gelembung buram (design.md 4.3).
-   Dibuat murni CSS, tanpa gambar. Posisinya tetap (fixed) agar kaca selalu
-   punya sesuatu di belakangnya.
+   Latar ruang hangat bercahaya matahari (/bg-avera.jpg) + bola kaca (glass orb).
+   Posisi tetap (fixed) agar panel kaca membiaskan bayangan & cahaya latar saat digulir.
    ========================================================= */
 .dune {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
+  background-color: var(--batter);
+  background-image: url("/bg-avera.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Lapisan tipis penghangat agar kontras teks di semua bagian layar selalu stabil. */
+.dune-veil {
+  position: absolute;
+  inset: 0;
   background: linear-gradient(
     180deg,
-    var(--ivory) 0%,
-    var(--batter) 30%,
-    var(--caramel) 72%,
-    var(--cocoa) 100%
+    rgba(248, 241, 227, 0.12) 0%,
+    rgba(232, 209, 167, 0.08) 55%,
+    rgba(68, 45, 28, 0.18) 100%
   );
 }
 
-.dune-blob {
+/* Bola kaca cembung dekoratif (mengacu pada kubah/bola kaca di referensi liquid glass). */
+.glass-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(60px);
-  opacity: 0.55;
-  animation: drift 16s ease-in-out infinite alternate;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 248, 236, 0.22) 28%,
+    rgba(214, 190, 158, 0.14) 68%,
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 6px 18px rgba(255, 255, 255, 0.75),
+    inset -8px -10px 24px rgba(132, 89, 43, 0.16),
+    0 24px 60px rgba(68, 45, 28, 0.14);
+  backdrop-filter: blur(6px) saturate(125%);
+  -webkit-backdrop-filter: blur(6px) saturate(125%);
+  animation: drift 18s ease-in-out infinite alternate;
 }
-.dune-blob.b1 { width: 55vmax; height: 55vmax; left: -15vmax; top: 8vh; background: var(--olive); animation-duration: 18s; }
-.dune-blob.b2 { width: 45vmax; height: 45vmax; right: -12vmax; top: 30vh; background: var(--caramel); animation-duration: 14s; }
-.dune-blob.b3 { width: 40vmax; height: 40vmax; left: 20vw; top: -12vmax; background: var(--batter); opacity: 0.8; animation-duration: 20s; }
-.dune-blob.b4 { width: 35vmax; height: 35vmax; left: 10vw; bottom: -14vmax; background: var(--olive); opacity: 0.4; animation-duration: 12s; }
+.glass-orb.orb-top {
+  width: min(38vw, 340px);
+  height: min(38vw, 340px);
+  left: 50%;
+  top: 6vh;
+  transform: translateX(-50%);
+  opacity: 0.65;
+}
+.glass-orb.orb-bottom {
+  width: min(26vw, 210px);
+  height: min(26vw, 210px);
+  right: 9vw;
+  bottom: 7vh;
+  opacity: 0.72;
+  animation-duration: 14s;
+}
 
 @keyframes drift {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(3vw, -2vh, 0) scale(1.06); }
+  from { translate: 0 0; }
+  to { translate: 0 -10px; }
 }
 
 /* =========================================================
-   Tiga tingkat kaca (design.md 4.1 dan 4.2).
+   Tiga tingkat Liquid Glass.
    ========================================================= */
 .glass-1,
-.glass-2,
-.glass-dark {
-  backdrop-filter: blur(var(--blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+.glass-2 {
+  backdrop-filter: blur(var(--blur)) saturate(155%);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(155%);
   border: 1px solid var(--line);
   box-shadow: var(--glass-shadow);
 }
-/* Kaca bening: navigasi dan kapsul, hanya label pendek. */
 .glass-1 { background: var(--glass-1); }
-/* Kaca kartu: boleh teks panjang. Jangan turunkan opasitasnya. */
 .glass-2 { background: var(--glass-2); }
-/* Kaca gelap: teks ivory. */
-.glass-dark { background: var(--glass-dark); color: var(--ivory); }
 
-/* Kaca khusus navbar melayang: lebih pekat (86%) + blur kuat agar saat halaman di-scroll,
-   teks konten di belakangnya tidak menembus atau bertabrakan dengan tulisan navbar & AVÉRA. */
-.glass-nav {
-  background: rgba(248, 241, 227, 0.86);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  border: 1px solid var(--line);
-  box-shadow: var(--glass-shadow);
+.glass-dark {
+  background: var(--glass-dark);
+  color: var(--ivory);
+  backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  border: 1px solid rgba(255, 248, 236, 0.44);
+  box-shadow: var(--glass-dark-shadow);
 }
 
-/* Kapsul akun di ponsel memakai kaca tipis; di desktop menyatu ke dalam .desktop-header-pill. */
+/* Kaca khusus navbar & kapsul akun melayang: membiaskan latar dengan blur lebih rapat
+   agar teks di belakangnya lumer halus dan tidak bertabrakan dengan tulisan menu. */
+.glass-nav,
 .account-pill {
-  background: var(--glass-1);
-  backdrop-filter: blur(var(--blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
-  border: 1px solid var(--line);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 248, 0.72) 0%,
+    rgba(246, 236, 220, 0.56) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: var(--glass-shadow);
 }
 
 @media (min-width: 1024px) {
   .desktop-header-pill {
-    background: rgba(248, 241, 227, 0.86);
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
-    border: 1px solid var(--line);
+    background: linear-gradient(
+      135deg,
+      rgba(255, 253, 248, 0.72) 0%,
+      rgba(246, 236, 220, 0.54) 100%
+    );
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.72);
     box-shadow: var(--glass-shadow);
   }
-  /* Di desktop, <nav> dan .account-pill sudah berada di dalam .desktop-header-pill,
-     jadi latar/tepi/bayangannya dimatikan agar tidak ada layer background ganda. */
+  /* Di desktop, <nav> dan .account-pill menyatu di dalam .desktop-header-pill tanpa layer ganda. */
   .glass-nav,
   .account-pill {
     background: transparent;
@@ -150,19 +221,45 @@ body {
   }
 }
 
-/* Kartu di dalam grid tidak memakai blur agar gulir tetap mulus di ponsel. */
+/* Sub-kartu di dalam panel atau grid: kaca tipis ringan tanpa blur ganda agar scroll mulus di ponsel
+   (persis kotak info kecil di dalam kartu pada referensi liquid glass). */
 .card-flat {
-  background: rgba(248, 241, 227, 0.55);
-  border: 1px solid var(--line);
-  box-shadow: 0 6px 20px rgba(68, 45, 28, 0.12);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 249, 0.52) 0%,
+    rgba(248, 240, 226, 0.30) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 8px 22px rgba(68, 45, 28, 0.08);
 }
 
-/* Kapsul nama di bawah kartu item: solid tanpa blur supaya teks selalu terbaca. */
+/* Kapsul di atas foto pakaian: kaca susu hangat agar nama pakaian selalu tajam terbaca. */
 .capsule-solid {
-  background: var(--glass-solid);
+  background: rgba(252, 247, 238, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 12px rgba(68, 45, 28, 0.12);
 }
 
-/* Cadangan: jika kaca tidak didukung, semua jadi warna solid yang tetap terbaca. */
+/* Garis pemisah tipis berkilau di dalam kartu kaca. */
+.glass-divider {
+  border-color: rgba(255, 255, 255, 0.52);
+}
+
+/* Lencana ikon bulat bergradasi karamel hangat (mengacu pada lingkaran ikon di referensi liquid glass). */
+.icon-orb {
+  background: linear-gradient(145deg, #B57E46 0%, var(--caramel) 100%);
+  color: var(--ivory);
+  border: 1px solid rgba(255, 248, 236, 0.55);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 6px 14px rgba(132, 89, 43, 0.24);
+}
+
+/* Cadangan: jika kaca tidak didukung atau pengguna mengurangi transparansi, berubah ke solid yang terbaca penuh. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-1,
   .glass-2,
@@ -174,43 +271,67 @@ body {
   .glass-1,
   .glass-2,
   .glass-nav,
-  .account-pill { background: var(--glass-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .glass-dark { background: var(--glass-dark-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .account-pill {
+    background: var(--glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-dark {
+    background: var(--glass-dark-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
   .card-flat { background: var(--glass-solid); }
-  .desktop-header-pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .desktop-header-pill {
+    background: var(--glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-orb { display: none; }
 }
 
 /* =========================================================
-   Komponen dasar (design.md bagian 7).
+   Komponen dasar bergaya Liquid Glass.
    ========================================================= */
 
-/* Label kecil kapital. */
+/* Label kecil kapital dengan titik aksen hangat opsional. */
 .label-caps {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 
-/* Tombol utama: wine dengan teks ivory. */
+/* Tombol utama: pil kaca karamel-wine cembung berkilau (ala tombol "Explore Role" di referensi). */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 48px;
-  padding: 0 24px;
+  padding: 0 26px;
   border-radius: 9999px;
-  background: var(--wine);
+  background: linear-gradient(135deg, #9C6234 0%, var(--wine) 100%);
   color: var(--ivory);
   font-weight: 600;
-  transition: transform 150ms ease, filter 150ms ease;
+  border: 1px solid rgba(255, 245, 230, 0.52);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+    inset 0 -1px 1px rgba(68, 45, 28, 0.25),
+    0 12px 26px rgba(116, 48, 20, 0.26);
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
 }
-.btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.58),
+    0 16px 32px rgba(116, 48, 20, 0.32);
+}
 .btn-primary:active { transform: scale(0.98); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; filter: none; }
 
-/* Tombol sekunder: kaca terang dengan garis tepi. */
+/* Tombol sekunder: kapsul kaca bening terang (ala kapsul "Save for later" di referensi). */
 .btn-secondary {
   display: inline-flex;
   align-items: center;
@@ -219,13 +340,23 @@ body {
   min-height: 48px;
   padding: 0 24px;
   border-radius: 9999px;
-  background: var(--glass-2);
-  border: 1px solid rgba(132, 89, 43, 0.4);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 249, 0.68) 0%,
+    rgba(246, 236, 220, 0.46) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.76);
   color: var(--cocoa);
   font-weight: 600;
-  transition: transform 150ms ease, background 150ms ease;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+    0 8px 20px rgba(68, 45, 28, 0.10);
+  transition: transform 160ms ease, background 160ms ease;
 }
-.btn-secondary:hover { background: var(--glass-solid); transform: translateY(-1px); }
+.btn-secondary:hover {
+  background: rgba(255, 253, 249, 0.82);
+  transform: translateY(-1px);
+}
 .btn-secondary:active { transform: scale(0.98); }
 
 /* Tombol bahaya untuk hapus. */
@@ -237,13 +368,17 @@ body {
   min-height: 48px;
   padding: 0 24px;
   border-radius: 9999px;
-  background: var(--danger);
+  background: linear-gradient(135deg, #B84A2E 0%, var(--danger) 100%);
   color: var(--ivory);
   font-weight: 600;
+  border: 1px solid rgba(255, 240, 232, 0.48);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.42),
+    0 10px 22px rgba(162, 59, 34, 0.24);
 }
-.btn-danger:hover { filter: brightness(1.1); }
+.btn-danger:hover { filter: brightness(1.08); }
 
-/* Chip pilihan. */
+/* Chip pilihan bergaya kapsul kaca. */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -254,32 +389,51 @@ body {
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
-  border: 1px solid rgba(132, 89, 43, 0.3);
-  background: var(--glass-2);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 248, 0.62) 0%,
+    rgba(245, 234, 216, 0.38) 100%
+  );
   color: var(--cocoa);
-  transition: background 150ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 4px 12px rgba(68, 45, 28, 0.07);
+  transition: background 150ms ease, transform 150ms ease;
+}
+.chip:hover {
+  background: rgba(255, 253, 248, 0.78);
 }
 .chip[aria-pressed="true"],
 .chip[aria-checked="true"],
 .chip[aria-selected="true"] {
-  background: var(--cocoa);
-  border-color: var(--cocoa);
+  background: linear-gradient(135deg, #634229 0%, var(--cocoa) 100%);
+  border-color: rgba(255, 248, 236, 0.45);
   color: var(--ivory);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    0 8px 18px rgba(68, 45, 28, 0.22);
 }
 
-/* Isian formulir. */
+/* Isian formulir kaca tipis. */
 .field {
   width: 100%;
   min-height: 48px;
   padding: 12px 16px;
   border-radius: 16px;
-  background: rgba(248, 241, 227, 0.7);
-  border: 1px solid rgba(132, 89, 43, 0.4);
+  background: rgba(255, 252, 246, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 2px rgba(68, 45, 28, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
   color: var(--cocoa);
 }
-.field::placeholder { color: rgba(68, 45, 28, 0.6); }
+.field:focus {
+  background: rgba(255, 253, 249, 0.84);
+}
+.field::placeholder { color: rgba(68, 45, 28, 0.56); }
 
-/* Cincin fokus: cocoa di latar terang, ivory di latar gelap (design.md 12). */
+/* Cincin fokus: cocoa di latar terang, ivory di latar gelap. */
 :focus-visible {
   outline: 2px solid var(--cocoa);
   outline-offset: 2px;
@@ -289,41 +443,56 @@ body {
   outline-color: var(--ivory);
 }
 
-/* Swatch warna: lingkaran dengan tepi ivory. */
+/* Swatch warna: lingkaran dengan tepi ivory berkilau. */
 .swatch {
   border-radius: 9999px;
   border: 2px solid var(--ivory);
-  box-shadow: 0 2px 6px rgba(68, 45, 28, 0.25);
+  box-shadow: 0 3px 8px rgba(68, 45, 28, 0.22);
 }
 
-/* Kartu "Tambah" bergaris putus. */
+/* Kartu "Tambah" bergaris putus di atas kaca bening. */
 .dashed-card {
-  border: 2px dashed rgba(68, 45, 28, 0.35);
-  background: rgba(248, 241, 227, 0.35);
+  border: 1.5px dashed rgba(68, 45, 28, 0.36);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 248, 0.44) 0%,
+    rgba(248, 241, 227, 0.24) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
-/* Latar redup di belakang dialog. */
+/* Latar redup lembut di belakang dialog kaca. */
 .backdrop {
-  background: rgba(68, 45, 28, 0.45);
+  background: rgba(54, 35, 20, 0.34);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
-/* Dialog berada di atas latar redup, jadi kacanya dibuat lebih pekat agar teks tetap jelas. */
+/* Dialog berada di atas latar redup: kaca berembun rapat dengan rim terang. */
 .glass-strong {
-  background: rgba(248, 241, 227, 0.88);
+  background: linear-gradient(
+    140deg,
+    rgba(255, 253, 249, 0.82) 0%,
+    rgba(245, 235, 218, 0.72) 100%
+  );
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: var(--glass-shadow);
 }
 
 /* =========================================================
    Gerak (design.md bagian 11).
    ========================================================= */
 .fade-in { animation: fade-in 200ms ease both; }
-.rise-in { animation: rise-in 250ms ease both; }
-.sheet-in { animation: sheet-in 250ms ease both; }
+.rise-in { animation: rise-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-in { animation: sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .shimmer {
   background: linear-gradient(
     110deg,
-    rgba(248, 241, 227, 0.08) 25%,
-    rgba(248, 241, 227, 0.28) 50%,
-    rgba(248, 241, 227, 0.08) 75%
+    rgba(255, 252, 246, 0.10) 25%,
+    rgba(255, 252, 246, 0.34) 50%,
+    rgba(255, 252, 246, 0.10) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.8s ease-in-out infinite;
@@ -333,13 +502,12 @@ body {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
 }
-
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes sheet-in {
@@ -347,7 +515,6 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Gerak dimatikan bila pengguna memintanya. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -357,6 +524,5 @@ body {
   }
 }
 
-/* Menyembunyikan scrollbar pada baris chip yang bisa digeser. */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

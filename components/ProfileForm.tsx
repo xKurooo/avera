@@ -58,16 +58,19 @@ export default function ProfileForm({
   return (
     <section className="rise-in space-y-6">
       {/* Kepala tab */}
-      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
+      <div className="glass-2 rounded-[32px] p-5 sm:p-6">
         <h1 className="font-serif text-[32px] leading-tight sm:text-[44px]">
-          {copy.profile.title} <em>{copy.profile.titleItalic}</em>
+          {copy.profile.title} <em className="text-caramel">{copy.profile.titleItalic}</em>
         </h1>
         <p className="mt-2 max-w-xl">{copy.profile.subtitle}</p>
       </div>
 
       {/* Kartu Preferensi Gaya & Siluet (Pria / Wanita / Wanita Berhijab) */}
-      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
-        <p className="label-caps">{copy.profile.segmentLabel}</p>
+      <div className="glass-2 rounded-[32px] p-5 sm:p-6">
+        <div className="flex items-center gap-2">
+          <p className="label-caps">{copy.profile.segmentLabel}</p>
+          <span className="h-1.5 w-1.5 rounded-full bg-caramel" aria-hidden="true" />
+        </div>
         <h2 className="mt-1 font-serif text-2xl sm:text-[28px]">{copy.profile.segmentTitle}</h2>
 
         <div

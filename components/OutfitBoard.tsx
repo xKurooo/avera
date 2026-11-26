@@ -797,13 +797,13 @@ export default function OutfitBoard({
 
   return (
     <div
-      className={`relative mx-auto aspect-[1/2] w-full select-none overflow-hidden rounded-[24px] border border-ivory/35 bg-ivory/15 ${
+      className={`card-flat relative mx-auto aspect-[1/2] w-full select-none overflow-hidden rounded-[26px] ${
         compact ? "max-w-[150px]" : "max-w-[280px]"
       } ${loading ? "shimmer" : ""}`}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-[24%] h-[42%] w-[78%] -translate-x-1/2 rounded-full bg-olive/45 blur-2xl" />
-        <div className="absolute left-1/2 top-[56%] h-[38%] w-[74%] -translate-x-1/2 rounded-full bg-batter/55 blur-2xl" />
+        <div className="absolute left-1/2 top-[22%] h-[42%] w-[78%] -translate-x-1/2 rounded-full bg-ivory/65 blur-2xl" />
+        <div className="absolute left-1/2 top-[58%] h-[36%] w-[72%] -translate-x-1/2 rounded-full bg-batter/55 blur-2xl" />
       </div>
 
       {compact ? (
