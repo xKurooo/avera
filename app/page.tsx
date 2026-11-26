@@ -4,8 +4,10 @@
 // Data lemari, profil, dan outfit tersimpan dikelola di sini agar semua tab memakai data yang sama.
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Bookmark, Palette, Shirt, Sparkles, UserRound } from "lucide-react";
+import { ArrowUpRight, Bookmark, LoaderCircle, Palette, Shirt, Sparkles, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import AccountBar from "@/components/AccountBar";
+import AuthForm from "@/components/AuthForm";
 import Wardrobe from "@/components/Wardrobe";
 import type { FormTarget } from "@/components/Wardrobe";
 import ProfileForm from "@/components/ProfileForm";
@@ -15,6 +17,7 @@ import SavedOutfits from "@/components/SavedOutfits";
 import { buildSampleWardrobe } from "@/data/sampleWardrobe";
 import { copy } from "@/lib/copy";
 import { resolveMode } from "@/lib/palette";
+import { createClient } from "@/lib/supabase/client";
 import {
   loadOutfits,
   loadProfile,
@@ -41,7 +44,45 @@ const TABS: { id: TabId; icon: LucideIcon }[] = [
   { id: "tersimpan", icon: Bookmark },
 ];
 
+type SessionState =
+  | { status: "checking" }
+  | { status: "signedOut" }
+  | { status: "signedIn"; email: string; userId: string };
+
 export default function Home() {
+  const [session, setSession] = useState<SessionState>({ status: "checking" });
+
+  // Gerbang login: dengarkan perubahan sesi Supabase. Event pertama (INITIAL_SESSION) langsung
+  // memberi tahu apakah pengguna sudah masuk, termasuk setelah refresh.
+  useEffect(() => {
+    const { data } = createClient().auth.onAuthStateChange((_event, current) => {
+      setSession(
+        current?.user
+          ? { status: "signedIn", email: current.user.email ?? "", userId: current.user.id }
+          : { status: "signedOut" },
+      );
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (session.status === "checking") {
+    return (
+      <main className="flex min-h-dvh items-center justify-center px-4">
+        <p role="status" className="glass-2 flex items-center gap-3 rounded-full px-6 py-4 font-medium">
+          <LoaderCircle size={20} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+          {copy.auth.checkingSession}
+        </p>
+      </main>
+    );
+  }
+
+  if (session.status === "signedOut") return <AuthForm />;
+
+  // key memastikan seluruh isi aplikasi dimulai ulang bila akun berganti.
+  return <AppShell key={session.userId} email={session.email} />;
+}
+
+function AppShell({ email }: { email: string }) {
   const [activeTab, setActiveTab] = useState<TabId>("lemari");
   const [items, setItems] = useState<WardrobeItem[]>([]);
   const [profile, setProfile] = useState<StyleProfile>({});
@@ -170,17 +211,12 @@ export default function Home() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 pb-32 pt-4 sm:px-8 lg:pb-16">
-      {/* Navigasi: kapsul kaca melayang. Di desktop, wordmark AVÉRA dan tab berada di dalam satu bar kaca pekat
-          agar saat halaman di-scroll ke bawah, isi konten tidak bertabrakan dengan teks header. */}
-      <header className="lg:sticky lg:top-4 lg:z-30 lg:mb-8">
-        <div className="desktop-header-pill flex items-center justify-between lg:rounded-full lg:px-3 lg:py-2">
-          <p
-            className={`font-serif text-3xl leading-none tracking-tight lg:pl-4 ${
-              isEmpty ? "hidden lg:block" : "mb-4 lg:mb-0"
-            }`}
-          >
-            {copy.brand}
-          </p>
+      {/* Navigasi: kapsul kaca melayang. Di desktop, wordmark AVÉRA, tab, dan kapsul akun berada di dalam satu
+          bar kaca pekat agar saat halaman di-scroll ke bawah, isi konten tidak bertabrakan dengan teks header.
+          Di ponsel, baris atas berisi wordmark dan kapsul akun; tab ada di bawah layar. */}
+      <header className="mb-4 lg:sticky lg:top-4 lg:z-30 lg:mb-8">
+        <div className="desktop-header-pill flex items-center justify-between gap-2 lg:rounded-full lg:px-3 lg:py-2">
+          <p className="font-serif text-3xl leading-none tracking-tight lg:pl-4">{copy.brand}</p>
           <nav
             aria-label={copy.nav.label}
             className="glass-nav fixed inset-x-4 bottom-4 z-30 rounded-full p-1.5 lg:static lg:inset-auto lg:w-auto lg:p-0"
@@ -212,6 +248,9 @@ export default function Home() {
               })}
             </ul>
           </nav>
+          <div className="account-pill rounded-full">
+            <AccountBar email={email} onError={setToast} />
+          </div>
         </div>
       </header>
 

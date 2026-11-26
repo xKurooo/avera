@@ -121,6 +121,15 @@ body {
   box-shadow: var(--glass-shadow);
 }
 
+/* Kapsul akun di ponsel memakai kaca tipis; di desktop menyatu ke dalam .desktop-header-pill. */
+.account-pill {
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-shadow);
+}
+
 @media (min-width: 1024px) {
   .desktop-header-pill {
     background: rgba(248, 241, 227, 0.86);
@@ -129,9 +138,10 @@ body {
     border: 1px solid var(--line);
     box-shadow: var(--glass-shadow);
   }
-  /* Di desktop, <nav> sudah berada di dalam .desktop-header-pill, jadi latar/tepi/bayangannya dimatikan
-     agar tidak ada dua layer background yang bertumpuk. */
-  .glass-nav {
+  /* Di desktop, <nav> dan .account-pill sudah berada di dalam .desktop-header-pill,
+     jadi latar/tepi/bayangannya dimatikan agar tidak ada layer background ganda. */
+  .glass-nav,
+  .account-pill {
     background: transparent;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -155,12 +165,16 @@ body {
 /* Cadangan: jika kaca tidak didukung, semua jadi warna solid yang tetap terbaca. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-1,
-  .glass-2 { background: var(--glass-solid); }
+  .glass-2,
+  .glass-nav,
+  .account-pill { background: var(--glass-solid); }
   .glass-dark { background: var(--glass-dark-solid); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass-1,
-  .glass-2 { background: var(--glass-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass-2,
+  .glass-nav,
+  .account-pill { background: var(--glass-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .glass-dark { background: var(--glass-dark-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .card-flat { background: var(--glass-solid); }
   .desktop-header-pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
