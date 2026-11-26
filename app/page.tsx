@@ -310,10 +310,6 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
       <header className="mb-4 lg:sticky lg:top-4 lg:z-30 lg:mb-8">
         <div className="desktop-header-pill flex items-center justify-between gap-2 lg:rounded-full lg:px-3 lg:py-2">
           <div className="flex items-center gap-2.5 lg:pl-2">
-            <span className="capsule-solid flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo-avera.svg" alt="" aria-hidden="true" className="h-full w-full object-contain" />
-            </span>
             <p className="font-serif text-3xl leading-none tracking-tight">{copy.brand}</p>
           </div>
           <nav
@@ -333,9 +329,8 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
                       aria-selected={selected}
                       aria-controls="tab-panel"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex min-h-[50px] w-full flex-col items-center justify-center gap-1 rounded-full px-1 transition-colors lg:min-h-[42px] lg:flex-row lg:gap-2 lg:px-4 ${
-                        selected ? "bg-cocoa text-ivory on-dark" : "text-cocoa hover:bg-cocoa/10"
-                      }`}
+                      className={`flex min-h-[50px] w-full flex-col items-center justify-center gap-1 rounded-full px-1 transition-colors lg:min-h-[42px] lg:flex-row lg:gap-2 lg:px-4 ${selected ? "bg-cocoa text-ivory on-dark" : "text-cocoa hover:bg-cocoa/10"
+                        }`}
                     >
                       <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
                       <span className="text-[11px] font-semibold leading-tight lg:text-sm">

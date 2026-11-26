@@ -107,8 +107,6 @@ export default function AuthForm() {
         </div>
 
         <div className="mt-6 flex items-center gap-2">
-          <span className="label-caps">{copy.auth.accountLabel}</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-caramel" aria-hidden="true" />
         </div>
         <h1 className="mt-1 font-serif text-3xl sm:text-[36px] leading-tight">
           {isLogin ? copy.auth.loginTitle : copy.auth.signupTitle}

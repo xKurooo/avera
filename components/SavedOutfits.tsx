@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
   Bookmark,
@@ -251,15 +252,21 @@ function OutfitDetailDialog({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   useDialogEscape(onClose, closeBtnRef);
 
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="backdrop fade-in absolute inset-0" aria-hidden="true" onClick={onClose} />
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="backdrop fade-in fixed inset-0" aria-hidden="true" onClick={onClose} />
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="saved-detail-title"
-        className="glass-2 glass-strong sheet-in relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] p-5 sm:rounded-[28px] sm:p-6"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="relative flex min-h-full items-end justify-center sm:items-center sm:p-6 sm:py-10"
       >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="saved-detail-title"
+          className="glass-2 glass-strong sheet-in relative w-full max-w-2xl rounded-t-[32px] p-5 sm:rounded-[32px] sm:p-7"
+        >
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -353,8 +360,10 @@ function OutfitDetailDialog({
             {copy.buttons.close}
           </button>
         </div>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -372,15 +381,15 @@ function ConfirmDeleteDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   useDialogEscape(onCancel, cancelRef);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="backdrop fade-in absolute inset-0" aria-hidden="true" onClick={onCancel} />
+  return createPortal(
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-4">
+      <div className="backdrop fade-in fixed inset-0" aria-hidden="true" onClick={onCancel} />
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-saved-title"
         aria-describedby="confirm-saved-body"
-        className="glass-2 glass-strong rise-in relative w-full max-w-sm rounded-[28px] p-6"
+        className="glass-2 glass-strong rise-in relative w-full max-w-sm rounded-[32px] p-6"
       >
         <h2 id="confirm-saved-title" className="font-serif text-2xl">
           {copy.saved.confirmDeleteTitle}
@@ -408,7 +417,8 @@ function ConfirmDeleteDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -419,11 +429,16 @@ function useDialogEscape(onClose: () => void, focusRef: RefObject<HTMLElement | 
   }, [onClose]);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     focusRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeRef.current();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [focusRef]);
 }

@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, RefObject } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   Columns2,
@@ -685,23 +686,29 @@ function ItemForm({ initial, segment, onCancel, onSave }: ItemFormProps) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-6">
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto">
       <div
-        className="backdrop fade-in absolute inset-0"
+        className="backdrop fade-in fixed inset-0"
         aria-hidden="true"
         onClick={() => {
           if (!saving) onCancel();
         }}
       />
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="item-form-title"
-        onSubmit={handleSubmit}
-        noValidate
-        className="glass-2 glass-strong sheet-in relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] p-5 sm:rounded-[28px] sm:p-6"
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !saving) onCancel();
+        }}
+        className="relative flex min-h-full items-end justify-center sm:items-center sm:p-6 sm:py-10"
       >
+        <form
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="item-form-title"
+          onSubmit={handleSubmit}
+          noValidate
+          className="glass-2 glass-strong sheet-in relative w-full max-w-lg rounded-t-[32px] p-5 sm:rounded-[32px] sm:p-6"
+        >
         <div className="flex items-center justify-between gap-4">
           <h2 id="item-form-title" className="font-serif text-2xl sm:text-[28px]">
             {initial ? copy.form.editTitle : copy.form.addTitle}
@@ -942,8 +949,10 @@ function ItemForm({ initial, segment, onCancel, onSave }: ItemFormProps) {
             {copy.buttons.save}
           </button>
         </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -961,15 +970,15 @@ function ConfirmDialog({ title, body, deleting, onCancel, onConfirm }: ConfirmDi
   const cancelRef = useRef<HTMLButtonElement>(null);
   useDialogBehavior(onCancel, cancelRef);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="backdrop fade-in absolute inset-0" aria-hidden="true" onClick={onCancel} />
+  return createPortal(
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-4">
+      <div className="backdrop fade-in fixed inset-0" aria-hidden="true" onClick={onCancel} />
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-body"
-        className="glass-2 glass-strong rise-in relative w-full max-w-sm rounded-[28px] p-6"
+        className="glass-2 glass-strong rise-in relative w-full max-w-sm rounded-[32px] p-6"
       >
         <h2 id="confirm-title" className="font-serif text-2xl">
           {title}
@@ -1002,11 +1011,12 @@ function ConfirmDialog({ title, body, deleting, onCancel, onConfirm }: ConfirmDi
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-// Perilaku dialog: fokus ke elemen pertama saat dibuka, tombol Esc untuk menutup.
+// Perilaku dialog: kunci scroll latar, fokus ke elemen pertama saat dibuka, tombol Esc untuk menutup.
 function useDialogBehavior(onClose: () => void, focusRef: RefObject<HTMLElement | null>) {
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -1014,12 +1024,17 @@ function useDialogBehavior(onClose: () => void, focusRef: RefObject<HTMLElement 
   }, [onClose]);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     focusRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeRef.current();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [focusRef]);
 }
 
