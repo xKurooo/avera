@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Aksen miring khas huruf É pada AVÉRA -->
+  <path d="M35 11.5L42 7.8" stroke="#84592B" stroke-width="2.6" stroke-linecap="round" />
+  <!-- Monogram huruf A editorial -->
+  <path
+    d="M31 15L16.5 49.5H21.8L31 26.8L40.2 49.5H45.5L31 15Z"
+    fill="#442D1C"
+  />
+  <!-- Bintang kilau 4-sudut sebagai pusat monogram -->
+  <path
+    d="M31 31.2C31.6 35.1 33.1 36.6 37 37.2C33.1 37.8 31.6 39.3 31 43.2C30.4 39.3 28.9 37.8 25 37.2C28.9 36.6 30.4 35.1 31 31.2Z"
+    fill="#84592B"
+  />
+  <!-- Kilau kecil pendamping di kanan atas -->
+  <path
+    d="M46 18.5C46.35 20.8 47.2 21.65 49.5 22C47.2 22.35 46.35 23.2 46 25.5C45.65 23.2 44.8 22.35 42.5 22C44.8 21.65 45.65 20.8 46 18.5Z"
+    fill="#743014"
+  />
+</svg>

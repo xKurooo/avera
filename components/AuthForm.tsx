@@ -94,13 +94,11 @@ export default function AuthForm() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <section className="glass-2 rise-in w-full max-w-[440px] rounded-[32px] p-6 sm:p-8">
-        {/* Header monogram kaca ala referensi liquid glass */}
+        {/* Header monogram kaca AVÉRA */}
         <div className="flex items-center gap-3.5">
-          <div
-            aria-hidden="true"
-            className="capsule-solid flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-serif text-3xl text-cocoa"
-          >
-            A
+          <div className="capsule-solid flex h-14 w-14 shrink-0 items-center justify-center rounded-full p-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-avera.svg" alt={copy.brand} className="h-full w-full object-contain" />
           </div>
           <div>
             <p className="label-caps tracking-[0.2em]">{copy.brand}</p>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#84592B" />
+      <stop offset="55%" stop-color="#442D1C" />
+      <stop offset="100%" stop-color="#743014" />
+    </linearGradient>
+    <linearGradient id="rim" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8F1E3" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#E8D1A7" stop-opacity="0.35" />
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="18" fill="url(#bg)" stroke="url(#rim)" stroke-width="2" />
+  <!-- Aksen miring khas huruf É pada AVÉRA -->
+  <path d="M35 12.5L41.5 9" stroke="#E8D1A7" stroke-width="2.4" stroke-linecap="round" />
+  <!-- Monogram huruf A editorial serif -->
+  <path
+    d="M31 16L17.5 48H22.2L31 26.2L39.8 48H44.5L31 16Z"
+    fill="#F8F1E3"
+  />
+  <!-- Bintang kilau 4-sudut sebagai pengganti palang tengah A -->
+  <path
+    d="M31 31.5C31.5 35.1 32.9 36.5 36.5 37C32.9 37.5 31.5 38.9 31 42.5C30.5 38.9 29.1 37.5 25.5 37C29.1 36.5 30.5 35.1 31 31.5Z"
+    fill="#E8D1A7"
+  />
+  <!-- Kilau kecil pendamping di kanan atas -->
+  <path
+    d="M45.5 19C45.8 21.1 46.6 21.9 48.7 22.2C46.6 22.5 45.8 23.3 45.5 25.4C45.2 23.3 44.4 22.5 42.3 22.2C44.4 21.9 45.2 21.1 45.5 19Z"
+    fill="#E8D1A7"
+  />
+</svg>

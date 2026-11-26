@@ -309,7 +309,13 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
     <div className="mx-auto w-full max-w-[1120px] px-4 pb-32 pt-4 sm:px-8 lg:pb-16">
       <header className="mb-4 lg:sticky lg:top-4 lg:z-30 lg:mb-8">
         <div className="desktop-header-pill flex items-center justify-between gap-2 lg:rounded-full lg:px-3 lg:py-2">
-          <p className="font-serif text-3xl leading-none tracking-tight lg:pl-4">{copy.brand}</p>
+          <div className="flex items-center gap-2.5 lg:pl-2">
+            <span className="capsule-solid flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo-avera.svg" alt="" aria-hidden="true" className="h-full w-full object-contain" />
+            </span>
+            <p className="font-serif text-3xl leading-none tracking-tight">{copy.brand}</p>
+          </div>
           <nav
             aria-label={copy.nav.label}
             className="glass-nav fixed inset-x-4 bottom-4 z-30 rounded-full p-1.5 lg:static lg:inset-auto lg:w-auto lg:p-0"
@@ -384,11 +390,9 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
       {isEmpty && (
         <section className="glass-2 rise-in mb-6 rounded-[32px] p-6 sm:p-8">
           <div className="flex items-center gap-3.5">
-            <div
-              aria-hidden="true"
-              className="capsule-solid flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-serif text-2xl text-cocoa"
-            >
-              A
+            <div className="capsule-solid flex h-12 w-12 shrink-0 items-center justify-center rounded-full p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo-avera.svg" alt="" aria-hidden="true" className="h-full w-full object-contain" />
             </div>
             <p className="label-caps tracking-[0.18em]">{copy.brand}</p>
           </div>

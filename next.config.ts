@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Jangan biarkan `next dev` menambah blok otomatis ke AGENTS.md milik proyek.
   agentRules: false,
+  // Sembunyikan lencana bundar N bawaan Next.js di pojok layar saat dijalankan lokal.
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": {
