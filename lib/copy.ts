@@ -1,7 +1,7 @@
 // Semua teks yang dilihat pengguna dikumpulkan di sini (design.md bagian 13).
 // Jika ingin mengganti kata-kata di layar, cukup ubah berkas ini.
 
-import type { AccessoryType, Category, Mode, TabId } from "./types";
+import type { AccessoryType, Category, Mode, StyleSegment, TabId } from "./types";
 
 export const copy = {
   brand: "AVÉRA",
@@ -52,6 +52,25 @@ export const copy = {
     undertone: "Undertone",
     kombinasi: "Kombinasi",
   } satisfies Record<Mode, string>,
+
+  segments: {
+    pria: "Pria",
+    wanita: "Wanita",
+    hijab: "Wanita Berhijab",
+  } satisfies Record<StyleSegment, string>,
+
+  segmentDescriptions: {
+    pria: "Siluet maskulin tegap, potongan kemeja/kaus lurus, tanpa hijab.",
+    wanita: "Siluet feminin anggun, ragam blus/kulot/rok, tanpa hijab.",
+    hijab: "Siluet feminin sopan dengan padu padan hijab yang serasi.",
+  } satisfies Record<StyleSegment, string>,
+
+  onboarding: {
+    badge: "Langkah awal",
+    title: "Pilih preferensi gayamu",
+    subtitle:
+      "Pilihan ini menyesuaikan bentuk manekin 3D, kategori lemari, data contoh, dan rekomendasi AI. Kamu tetap bisa mengubahnya kapan saja di tab Profil.",
+  },
 
   buttons: {
     addItem: "Tambah pakaian",
@@ -149,7 +168,9 @@ export const copy = {
   profile: {
     title: "Profil",
     titleItalic: "gayamu",
-    subtitle: "Pilih zodiak, undertone, atau keduanya untuk melihat saran warna yang sesuai.",
+    subtitle: "Atur preferensi gaya, zodiak, dan undertone kulitmu untuk saran yang personal.",
+    segmentLabel: "Preferensi gaya",
+    segmentTitle: "Gaya & siluet manekin",
     zodiacLabel: "Zodiak",
     zodiacTitle: "Pilih zodiakmu",
     zodiacHint: "Ketuk sekali lagi jika ingin mengosongkan pilihan.",
@@ -202,9 +223,9 @@ export const copy = {
     aiFailed: "Ide outfit belum bisa dibuat saat ini. Palet warnamu tetap bisa dilihat. Coba lagi sebentar lagi.",
     quotaReached: "Batas ide outfit hari ini sudah tercapai. Coba lagi besok.",
     privacyNote: "Hanya teks daftar pakaian (tanpa foto) yang dikirim saat menyusun ide outfit.",
-    boardLabel: "Papan visualisasi outfit interaktif",
-    boardRotateHint: "Sentuh & geser untuk memutar",
-    boardResetAngle: "Kembalikan posisi manekin",
+    boardLabel: "Manekin visualisasi outfit 3D interaktif",
+    boardRotateHint: "Sentuh & geser untuk putar 360°",
+    boardResetAngle: "Kembalikan menghadap depan",
     outfitSavedToast: "Outfit disimpan ke daftar favoritmu.",
   },
 
@@ -234,6 +255,8 @@ export const copy = {
   errors: {
     loadDataFailed: "Data belum bisa dimuat. Coba lagi.",
     saveFailed: "Perubahan belum bisa disimpan. Periksa koneksimu lalu coba lagi.",
+    schemaNeedsSegment:
+      "Kolom segmen belum aktif di database. Jalankan perintah ALTER TABLE di Supabase SQL Editor.",
     networkFailed: "Tidak bisa terhubung. Periksa koneksimu lalu coba lagi.",
     photoFailed: "Foto gagal diproses. Coba foto lain atau simpan tanpa foto.",
     photoNotImage: "Berkas yang dipilih bukan gambar.",

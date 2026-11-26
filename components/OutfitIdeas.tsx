@@ -93,8 +93,11 @@ export default function OutfitIdeas({
   const [history, setHistory] = useState<string[][]>([]);
 
   const available = availableModes(profile);
-  const hasTop = items.some((i) => i.category === "atasan");
-  const hasBottom = items.some((i) => i.category === "bawahan");
+  // Untuk segmen Pria & Wanita (tanpa hijab), item berkategori hijab tidak diikutkan ke AI.
+  const eligibleItems =
+    profile.segment === "hijab" ? items : items.filter((i) => i.category !== "hijab");
+  const hasTop = eligibleItems.some((i) => i.category === "atasan");
+  const hasBottom = eligibleItems.some((i) => i.category === "bawahan");
   const wardrobeReady = hasTop && hasBottom;
   const quotaReached = usedToday >= AI_DAILY_LIMIT;
 
@@ -128,7 +131,7 @@ export default function OutfitIdeas({
       profile,
       palette: activePalette,
       // Foto tidak pernah dikirim ke server (prd.md 8.1).
-      wardrobe: items.map((item) => ({
+      wardrobe: eligibleItems.map((item) => ({
         id: item.id,
         name: item.name,
         category: item.category,
@@ -283,7 +286,11 @@ export default function OutfitIdeas({
         <div className="glass-dark rounded-[28px] p-6 sm:p-8">
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_1fr] lg:gap-8">
             <div className="flex flex-col items-center">
-              <OutfitBoard items={loading ? [] : boardItems} loading={loading} />
+              <OutfitBoard
+                items={loading ? [] : boardItems}
+                segment={profile.segment ?? "pria"}
+                loading={loading}
+              />
             </div>
 
             <div className="flex min-h-full flex-col justify-between space-y-6">

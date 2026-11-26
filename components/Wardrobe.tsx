@@ -32,14 +32,15 @@ import { copy } from "@/lib/copy";
 import { compressPhoto } from "@/lib/image";
 import { MAX_ITEMS } from "@/lib/limits";
 import { isLightColor, nearestColorName } from "@/lib/palette";
-import { ACCESSORY_TYPES, CATEGORIES } from "@/lib/types";
-import type { AccessoryType, Category, WardrobeItem, WardrobeItemDraft } from "@/lib/types";
+import { ACCESSORY_TYPES, CATEGORIES, categoriesForSegment } from "@/lib/types";
+import type { AccessoryType, Category, StyleSegment, WardrobeItem, WardrobeItemDraft } from "@/lib/types";
 
 // "new" = form tambah, sebuah item = form ubah, null = form tertutup.
 export type FormTarget = WardrobeItem | "new" | null;
 
 interface WardrobeProps {
   items: WardrobeItem[];
+  segment?: StyleSegment;
   loaded: boolean;
   loadError: boolean;
   onRetryLoad: () => void;
@@ -89,6 +90,7 @@ function ItemIcon({
 
 export default function Wardrobe({
   items,
+  segment,
   loaded,
   loadError,
   onRetryLoad,
@@ -112,14 +114,24 @@ export default function Wardrobe({
 
   const isFull = items.length >= MAX_ITEMS;
 
+  // Kategori yang ditampilkan menyesuaikan segmen (namun jika masih ada item hijab lama, tetap tampilkan filternya agar bisa dikelola).
+  const countOf = (c: Category) => items.filter((i) => i.category === c).length;
+  const segmentCategories = categoriesForSegment(segment);
+  const filterCategories =
+    !segmentCategories.includes("hijab") && countOf("hijab") > 0
+      ? CATEGORIES
+      : segmentCategories;
+  const activeFilter: Filter =
+    filter !== "semua" && !filterCategories.includes(filter) ? "semua" : filter;
+
   // Urutkan sesuai urutan kategori agar lemari terlihat rapi.
   const sorted = [...items].sort(
     (a, b) =>
       CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) ||
       a.createdAt - b.createdAt,
   );
-  const visible = filter === "semua" ? sorted : sorted.filter((i) => i.category === filter);
-  const countOf = (c: Category) => items.filter((i) => i.category === c).length;
+  const visible =
+    activeFilter === "semua" ? sorted : sorted.filter((i) => i.category === activeFilter);
 
   // Hanya hitung ID yang masih benar-benar ada di lemari.
   const existingIdSet = new Set(items.map((i) => i.id));
@@ -295,18 +307,18 @@ export default function Wardrobe({
             <button
               type="button"
               className="chip"
-              aria-pressed={filter === "semua"}
+              aria-pressed={activeFilter === "semua"}
               onClick={() => setFilter("semua")}
             >
               {copy.wardrobe.filterAll}{" "}
               <span className="tabular-nums opacity-80">{items.length}</span>
             </button>
-            {CATEGORIES.map((c) => (
+            {filterCategories.map((c) => (
               <button
                 key={c}
                 type="button"
                 className="chip"
-                aria-pressed={filter === c}
+                aria-pressed={activeFilter === c}
                 onClick={() => setFilter(c)}
               >
                 {copy.categories[c]} <span className="tabular-nums opacity-80">{countOf(c)}</span>
@@ -422,6 +434,7 @@ export default function Wardrobe({
         <ItemForm
           key={formTarget === "new" ? "new" : formTarget.id}
           initial={formTarget === "new" ? null : formTarget}
+          segment={segment}
           onCancel={() => onFormTargetChange(null)}
           onSave={handleSave}
         />
@@ -584,11 +597,14 @@ function ItemCard({
 
 interface ItemFormProps {
   initial: WardrobeItem | null;
+  segment?: StyleSegment;
   onCancel: () => void;
   onSave: (draft: WardrobeItemDraft, existingId?: string) => Promise<boolean>;
 }
 
-function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
+function ItemForm({ initial, segment, onCancel, onSave }: ItemFormProps) {
+  const formCategories =
+    initial?.category === "hijab" ? CATEGORIES : categoriesForSegment(segment);
   const defaultColor =
     colors.basicColors.find((c) => c.name === "Krem") ?? colors.basicColors[0];
   const initialHex = (initial?.colorHex ?? defaultColor.hex).toUpperCase();
@@ -727,7 +743,7 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
         <fieldset className="mt-5" disabled={saving}>
           <legend className="label-caps">{copy.form.category}</legend>
           <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
-            {CATEGORIES.map((c) => {
+            {formCategories.map((c) => {
               const Icon = CATEGORY_ICONS[c];
               return (
                 <button

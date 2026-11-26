@@ -4,20 +4,21 @@
 
 import { createClient } from "@/lib/supabase/client";
 import { MAX_ITEMS } from "@/lib/limits";
-import { ACCESSORY_TYPES, CATEGORIES, ZODIAC_IDS } from "@/lib/types";
+import { ACCESSORY_TYPES, CATEGORIES, STYLE_SEGMENTS, ZODIAC_IDS } from "@/lib/types";
 import type {
   AccessoryType,
   Category,
   Mode,
   SavedOutfit,
   StyleProfile,
+  StyleSegment,
   Undertone,
   WardrobeItem,
   WardrobeItemDraft,
   ZodiacId,
 } from "@/lib/types";
 
-export type DbFailureReason = "limit" | "network" | "error";
+export type DbFailureReason = "limit" | "network" | "missing_segment_column" | "error";
 
 export type DbResult<T> =
   | { ok: true; data: T }
@@ -27,6 +28,7 @@ export type DbResult<T> =
 
 interface ProfileRow {
   user_id: string;
+  segment?: string | null;
   zodiac: string | null;
   undertone: string | null;
 }
@@ -55,7 +57,15 @@ interface SavedOutfitRow {
 
 // ---------- Pemetaan & validasi baris database -> tipe TypeScript ----------
 
+function isMissingSegmentColumn(err: { message?: string; code?: string } | null | unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err && typeof err.code === "string" ? err.code : "";
+  const msg = "message" in err && typeof err.message === "string" ? err.message : "";
+  return (code === "42703" || code === "PGRST204") && msg.toLowerCase().includes("segment");
+}
+
 function classifyError(err: { message?: string; code?: string } | null | unknown): DbFailureReason {
+  if (isMissingSegmentColumn(err)) return "missing_segment_column";
   if (err && typeof err === "object") {
     const msg = "message" in err && typeof err.message === "string" ? err.message : "";
     if (msg.includes("WARDROBE_LIMIT")) return "limit";
@@ -78,6 +88,8 @@ function toTimestamp(iso: string): number {
 function mapProfileRow(row: ProfileRow | null): StyleProfile {
   if (!row) return {};
   const profile: StyleProfile = {};
+  const segment = STYLE_SEGMENTS.find((s) => s === row.segment);
+  if (segment) profile.segment = segment;
   const zodiac = ZODIAC_IDS.find((z) => z === row.zodiac);
   if (zodiac) profile.zodiac = zodiac;
   if (row.undertone === "warm" || row.undertone === "cool" || row.undertone === "neutral") {
@@ -118,6 +130,8 @@ function mapSavedOutfitRow(row: SavedOutfitRow): SavedOutfit | null {
       ? (row.profile_snapshot as Record<string, unknown>)
       : {};
   const profileSnapshot: StyleProfile = {};
+  const seg = STYLE_SEGMENTS.find((id) => id === snapRaw.segment);
+  if (seg) profileSnapshot.segment = seg as StyleSegment;
   const z = ZODIAC_IDS.find((id) => id === snapRaw.zodiac);
   if (z) profileSnapshot.zodiac = z as ZodiacId;
   if (
@@ -186,12 +200,22 @@ export async function fetchUserData(userId: string): Promise<DbResult<UserDataBu
   try {
     const supabase = createClient();
 
-    const [profileRes, itemsRes, outfitsRes, quotaRes] = await Promise.all([
-      supabase
+    let profileRes = await supabase
+      .from("profiles")
+      .select("user_id, segment, zodiac, undertone")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    // Cadangan aman jika pemilik proyek belum sempat menjalankan ALTER TABLE kolom `segment`.
+    if (profileRes.error && isMissingSegmentColumn(profileRes.error)) {
+      profileRes = await supabase
         .from("profiles")
         .select("user_id, zodiac, undertone")
         .eq("user_id", userId)
-        .maybeSingle(),
+        .maybeSingle();
+    }
+
+    const [itemsRes, outfitsRes, quotaRes] = await Promise.all([
       supabase
         .from("wardrobe_items")
         .select(
@@ -252,21 +276,43 @@ export async function saveUserProfile(
   profile: StyleProfile,
 ): Promise<DbResult<StyleProfile>> {
   try {
-    const { data, error } = await createClient()
+    const supabase = createClient();
+    const { data, error } = await supabase
       .from("profiles")
       .upsert(
         {
           user_id: userId,
+          segment: profile.segment ?? null,
           zodiac: profile.zodiac ?? null,
           undertone: profile.undertone ?? null,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "user_id" },
       )
-      .select("user_id, zodiac, undertone")
+      .select("user_id, segment, zodiac, undertone")
       .single();
 
-    if (error) return { ok: false, reason: classifyError(error) };
+    if (error) {
+      if (isMissingSegmentColumn(error)) {
+        // Tetap simpan zodiak & undertone jika kolom segment belum dibuat di database.
+        const fallback = await supabase
+          .from("profiles")
+          .upsert(
+            {
+              user_id: userId,
+              zodiac: profile.zodiac ?? null,
+              undertone: profile.undertone ?? null,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id" },
+          )
+          .select("user_id, zodiac, undertone")
+          .single();
+        if (fallback.error) return { ok: false, reason: classifyError(fallback.error) };
+        return { ok: false, reason: "missing_segment_column" };
+      }
+      return { ok: false, reason: classifyError(error) };
+    }
     return { ok: true, data: mapProfileRow(data as ProfileRow) };
   } catch (err) {
     return { ok: false, reason: classifyError(err) };

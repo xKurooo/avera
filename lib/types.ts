@@ -3,6 +3,7 @@
 
 export type Category = "atasan" | "bawahan" | "hijab" | "sepatu" | "aksesoris";
 export type AccessoryType = "jam" | "cincin" | "kalung" | "lainnya";
+export type StyleSegment = "pria" | "wanita" | "hijab";
 export type Undertone = "warm" | "cool" | "neutral";
 export type ZodiacId =
   | "aries" | "taurus" | "gemini" | "cancer" | "leo" | "virgo"
@@ -25,6 +26,7 @@ export interface WardrobeItem {
 export type WardrobeItemDraft = Omit<WardrobeItem, "id" | "createdAt">;
 
 export interface StyleProfile {
+  segment?: StyleSegment;
   zodiac?: ZodiacId;
   undertone?: Undertone;
 }
@@ -102,9 +104,18 @@ export interface OutfitSuccessResponse {
   outfit: GeneratedOutfit;
 }
 
-// Daftar kategori dan sub-jenis, dipakai untuk filter dan form.
+// Daftar kategori, segmen gaya, dan sub-jenis, dipakai untuk filter dan form.
 export const CATEGORIES: Category[] = ["atasan", "bawahan", "hijab", "sepatu", "aksesoris"];
 export const ACCESSORY_TYPES: AccessoryType[] = ["jam", "cincin", "kalung", "lainnya"];
+export const STYLE_SEGMENTS: StyleSegment[] = ["pria", "wanita", "hijab"];
+
+// Kategori pakaian yang relevan sesuai segmen pengguna (Hijab hanya tampil untuk segmen Wanita Berhijab).
+export function categoriesForSegment(segment?: StyleSegment): Category[] {
+  if (segment === "pria" || segment === "wanita") {
+    return ["atasan", "bawahan", "sepatu", "aksesoris"];
+  }
+  return CATEGORIES;
+}
 export const ZODIAC_IDS: ZodiacId[] = [
   "aries", "taurus", "gemini", "cancer", "leo", "virgo",
   "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",

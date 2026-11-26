@@ -10,12 +10,17 @@
 
 create table if not exists public.profiles (
   user_id    uuid primary key references auth.users (id) on delete cascade,
+  segment    text check (segment in ('pria','wanita','hijab')),
   zodiac     text check (zodiac in ('aries','taurus','gemini','cancer','leo','virgo',
                                     'libra','scorpio','sagittarius','capricorn','aquarius','pisces')),
   undertone  text check (undertone in ('warm','cool','neutral')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Aman dijalankan ulang pada database yang sudah dibuat sebelumnya:
+alter table public.profiles
+  add column if not exists segment text check (segment in ('pria','wanita','hijab'));
 
 create table if not exists public.wardrobe_items (
   id             uuid primary key default gen_random_uuid(),

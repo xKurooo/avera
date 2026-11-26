@@ -23,11 +23,12 @@ import type { BoardItem } from "@/components/OutfitBoard";
 import { copy } from "@/lib/copy";
 import { isLightColor } from "@/lib/palette";
 import { CATEGORIES } from "@/lib/types";
-import type { SavedOutfit, WardrobeItem } from "@/lib/types";
+import type { SavedOutfit, StyleSegment, WardrobeItem } from "@/lib/types";
 
 interface SavedOutfitsProps {
   outfits: SavedOutfit[];
   items: WardrobeItem[];
+  defaultSegment?: StyleSegment;
   onDelete: (id: string) => Promise<void>;
   onOpenIdeas: () => void;
 }
@@ -91,6 +92,7 @@ function CategoryIcon({
 export default function SavedOutfits({
   outfits,
   items,
+  defaultSegment,
   onDelete,
   onOpenIdeas,
 }: SavedOutfitsProps) {
@@ -99,6 +101,10 @@ export default function SavedOutfits({
   const [deleting, setDeleting] = useState(false);
 
   const sorted = [...outfits].sort((a, b) => b.createdAt - a.createdAt);
+
+  const segmentForOutfit = (outfit: SavedOutfit, boardItems: BoardItem[]): StyleSegment =>
+    outfit.profileSnapshot.segment ??
+    (boardItems.some((b) => b.category === "hijab") ? "hijab" : (defaultSegment ?? "pria"));
 
   const confirmDelete = async () => {
     if (!toDelete || deleting) return;
@@ -179,7 +185,11 @@ export default function SavedOutfits({
                   onClick={() => setSelected(outfit)}
                   className="mt-3 flex flex-1 flex-col items-center text-left"
                 >
-                  <OutfitBoard items={boardItems} compact />
+                  <OutfitBoard
+                    items={boardItems}
+                    segment={segmentForOutfit(outfit, boardItems)}
+                    compact
+                  />
                   <p className="mt-4 line-clamp-2 w-full text-sm font-medium">{outfit.reason}</p>
                   {hasDeleted && (
                     <span className="mt-2 self-start rounded-full bg-ivory/80 px-2.5 py-0.5 text-xs font-semibold text-danger">
@@ -194,14 +204,18 @@ export default function SavedOutfits({
       )}
 
       {/* Dialog rincian outfit */}
-      {selected && (
-        <OutfitDetailDialog
-          outfit={selected}
-          boardItems={resolveBoardItems(selected, items)}
-          onClose={() => setSelected(null)}
-          onRequestDelete={() => setToDelete(selected)}
-        />
-      )}
+      {selected && (() => {
+        const selectedBoardItems = resolveBoardItems(selected, items);
+        return (
+          <OutfitDetailDialog
+            outfit={selected}
+            boardItems={selectedBoardItems}
+            segment={segmentForOutfit(selected, selectedBoardItems)}
+            onClose={() => setSelected(null)}
+            onRequestDelete={() => setToDelete(selected)}
+          />
+        );
+      })()}
 
       {/* Dialog konfirmasi hapus */}
       {toDelete && (
@@ -222,6 +236,7 @@ export default function SavedOutfits({
 interface OutfitDetailDialogProps {
   outfit: SavedOutfit;
   boardItems: BoardItem[];
+  segment: StyleSegment;
   onClose: () => void;
   onRequestDelete: () => void;
 }
@@ -229,6 +244,7 @@ interface OutfitDetailDialogProps {
 function OutfitDetailDialog({
   outfit,
   boardItems,
+  segment,
   onClose,
   onRequestDelete,
 }: OutfitDetailDialogProps) {
@@ -268,7 +284,7 @@ function OutfitDetailDialog({
         </div>
 
         <div className="mt-5 grid grid-cols-1 items-start gap-6 sm:grid-cols-[220px_1fr]">
-          <OutfitBoard items={boardItems} />
+          <OutfitBoard items={boardItems} segment={segment} />
 
           <div className="space-y-4">
             <div>

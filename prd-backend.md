@@ -22,6 +22,7 @@ Yang ditambahkan:
 
 | Bagian di `prd.md` | Isi lama | Menjadi |
 |---|---|---|
+| §2 Visualisasi outfit | Papan outfit 2D | **Manekin 3D interaktif putar 360°** (`three`) dengan postur menyesuaikan segmen pengguna (`pria`, `wanita`, `hijab`) |
 | §2 Database dan backend | Tanpa database | **Supabase** (Auth + PostgreSQL). Server tetap hanya satu fungsi AI |
 | §2 Penyimpanan | `localStorage` | Database. `localStorage` tidak dipakai lagi untuk data pengguna |
 | §3 Bukan tujuan | Login dan sinkronisasi antar perangkat tidak dibuat | **Dibuat** (sesuai bagian 1) |
@@ -30,7 +31,7 @@ Yang ditambahkan:
 | §7 Model data | Kunci `localStorage` | Tabel database (bagian 4). Tipe TypeScript tetap, kolom diberi nama `snake_case` di database |
 | §8 Kontrak AI | Tanpa autentikasi | Wajib login; tambah kode galat `UNAUTHORIZED` (bagian 5) |
 | §11 Privasi | Data hanya di browser | Data disimpan di akun pengguna di database (bagian 7) |
-| §12.1 Teknologi | Dua library tambahan | **Empat**: `@google/genai`, `lucide-react`, `@supabase/supabase-js`, `@supabase/ssr` |
+| §12.1 Teknologi | Dua library tambahan | **Lima**: `@google/genai`, `lucide-react`, `@supabase/supabase-js`, `@supabase/ssr`, `three` |
 | §12.3 Environment | `GEMINI_API_KEY`, `GEMINI_MODEL` | Tambah `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (bagian 8) |
 | §14 Panduan dosen | Jawaban tanpa database | Diganti bagian 10 |
 
@@ -99,7 +100,7 @@ Skema lengkap beserta aturan keamanannya ada di **`supabase/schema.sql`** dan di
 
 | Tabel | Isi | Aturan akses |
 |---|---|---|
-| `profiles` | `user_id`, `zodiac`, `undertone` (satu baris per akun, dibuat otomatis saat daftar) | Pengguna: baca/ubah miliknya |
+| `profiles` | `user_id`, `segment` (`pria` / `wanita` / `hijab`), `zodiac`, `undertone` (satu baris per akun, dibuat otomatis saat daftar) | Pengguna: baca/ubah miliknya |
 | `wardrobe_items` | item lemari (`name`, `category`, `accessory_type`, `color_name`, `color_hex`, `note`, `photo`) | Pengguna: baca/tambah/ubah/hapus miliknya; maksimal 40 |
 | `saved_outfits` | `mode`, `profile_snapshot`, `items` (JSON snapshot), `reason`, `palette_note` | Pengguna: baca/tambah/hapus miliknya |
 | `ai_requests` | catatan tiap ide outfit sukses (`mode`, `zodiac`, `undertone`, `created_at`) | Pengguna: baca/tambah miliknya; **tidak bisa hapus/ubah** |

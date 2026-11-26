@@ -8,7 +8,7 @@ import colors from "@/data/colors.json";
 import { copy } from "@/lib/copy";
 import { AI_DAILY_LIMIT, MAX_ITEMS } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
-import { ACCESSORY_TYPES, CATEGORIES, ZODIAC_IDS } from "@/lib/types";
+import { ACCESSORY_TYPES, CATEGORIES, STYLE_SEGMENTS, ZODIAC_IDS } from "@/lib/types";
 import type {
   Category,
   GeneratedOutfit,
@@ -20,6 +20,7 @@ import type {
   OutfitSuccessResponse,
   PaletteColor,
   StyleProfile,
+  StyleSegment,
 } from "@/lib/types";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -58,6 +59,9 @@ function isValidMode(v: unknown): v is Mode {
 function isValidProfile(v: unknown): v is StyleProfile {
   if (typeof v !== "object" || v === null) return false;
   const p = v as Record<string, unknown>;
+  const okSegment =
+    p.segment === undefined ||
+    (typeof p.segment === "string" && (STYLE_SEGMENTS as string[]).includes(p.segment));
   const okZodiac =
     p.zodiac === undefined ||
     (typeof p.zodiac === "string" && (ZODIAC_IDS as string[]).includes(p.zodiac));
@@ -66,7 +70,7 @@ function isValidProfile(v: unknown): v is StyleProfile {
     p.undertone === "warm" ||
     p.undertone === "cool" ||
     p.undertone === "neutral";
-  return okZodiac && okUndertone;
+  return okSegment && okZodiac && okUndertone;
 }
 
 function isValidPaletteColor(v: unknown): v is PaletteColor {
@@ -154,6 +158,7 @@ function parseRequestBody(raw: unknown): OutfitRequestBody | null {
 function validateOutfitOutput(
   candidate: unknown,
   wardrobe: OutfitRequestItem[],
+  segment?: StyleSegment,
 ): { ok: true; outfit: GeneratedOutfit } | { ok: false; issue: string } {
   if (typeof candidate !== "object" || candidate === null) {
     return { ok: false, issue: "Keluaran bukan objek JSON." };
@@ -211,6 +216,16 @@ function validateOutfitOutput(
   if (counts.aksesoris > 3) {
     return { ok: false, issue: "Aksesoris maksimal 3 item." };
   }
+  if ((segment === "pria" || segment === "wanita") && counts.hijab > 0) {
+    return { ok: false, issue: "Segmen pengguna tidak memakai hijab." };
+  }
+  const hasHijabInWardrobe = wardrobe.some((w) => w.category === "hijab");
+  if (segment === "hijab" && hasHijabInWardrobe && counts.hijab < 1) {
+    return {
+      ok: false,
+      issue: "Segmen Wanita Berhijab wajib menyertakan 1 hijab yang tersedia di wardrobe.",
+    };
+  }
 
   return {
     ok: true,
@@ -225,6 +240,16 @@ function validateOutfitOutput(
 // ---------- Pemanggilan Gemini ----------
 
 function buildPrompt(body: OutfitRequestBody, retryIssue?: string): string {
+  const seg = body.profile.segment;
+  const segmentNote =
+    seg === "pria"
+      ? "Segmen pengguna: PRIA. Pilih gaya maskulin/rapi/kasual pria dan DILARANG menyertakan item hijab."
+      : seg === "wanita"
+        ? "Segmen pengguna: WANITA (tanpa hijab). DILARANG menyertakan item hijab."
+        : seg === "hijab"
+          ? "Segmen pengguna: WANITA BERHIJAB. WAJIB menyertakan 1 item hijab yang serasi bila tersedia di wardrobe, dan perhatikan kesopanan potongan."
+          : "Sesuaikan padu padan dengan isi lemari yang tersedia.";
+
   const payload = {
     mode: body.mode,
     profile: body.profile,
@@ -234,7 +259,7 @@ function buildPrompt(body: OutfitRequestBody, retryIssue?: string): string {
     previousOutfits: body.previousOutfits ?? [],
   };
 
-  const base = `Susun satu ide outfit dari data JSON berikut:\n${JSON.stringify(payload)}`;
+  const base = `${segmentNote}\nSusun satu ide outfit dari data JSON berikut:\n${JSON.stringify(payload)}`;
   if (!retryIssue) return base;
   return `${base}\n\nPERBAIKAN WAJIB: Jawaban sebelumnya tidak valid karena: ${retryIssue} Pastikan hanya memakai id dari daftar wardrobe dan memenuhi aturan komposisi.`;
 }
@@ -341,12 +366,12 @@ export async function POST(
   try {
     // 5. Verifikasi itemId & aturan komposisi; jika gagal, coba ulang sekali.
     const firstRaw = await requestGeminiOutfit(ai, model, buildPrompt(body));
-    const firstCheck = validateOutfitOutput(firstRaw, body.wardrobe);
+    const firstCheck = validateOutfitOutput(firstRaw, body.wardrobe, body.profile.segment);
     if (firstCheck.ok) {
       validOutfit = firstCheck.outfit;
     } else {
       const secondRaw = await requestGeminiOutfit(ai, model, buildPrompt(body, firstCheck.issue));
-      const secondCheck = validateOutfitOutput(secondRaw, body.wardrobe);
+      const secondCheck = validateOutfitOutput(secondRaw, body.wardrobe, body.profile.segment);
       if (!secondCheck.ok) {
         return errorJson("AI_INVALID_OUTPUT", copy.apiErrors.aiInvalidOutput, 502);
       }

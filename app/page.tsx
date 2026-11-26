@@ -40,11 +40,13 @@ import {
 import type { DbFailureReason } from "@/lib/db";
 import { resolveMode } from "@/lib/palette";
 import { createClient } from "@/lib/supabase/client";
+import { STYLE_SEGMENTS } from "@/lib/types";
 import type {
   GeneratedOutfit,
   Mode,
   SavedOutfit,
   StyleProfile,
+  StyleSegment,
   TabId,
   WardrobeItem,
   WardrobeItemDraft,
@@ -101,6 +103,7 @@ export default function Home() {
 
 function messageForDbReason(reason: DbFailureReason): string {
   if (reason === "limit") return copy.wardrobe.full;
+  if (reason === "missing_segment_column") return copy.errors.schemaNeedsSegment;
   if (reason === "network") return copy.errors.networkFailed;
   return copy.errors.saveFailed;
 }
@@ -203,11 +206,12 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
   }, []);
 
   const loadSample = useCallback(async () => {
+    const seg: StyleSegment = profile.segment ?? "pria";
     // Saring agar pakaian contoh yang sudah ada (nama + kategori sama) tidak pernah digandakan.
     const existingKeys = new Set(
       items.map((i) => `${i.category}|${i.name.trim().toLowerCase()}`),
     );
-    const freshDrafts = buildSampleWardrobeDrafts().filter(
+    const freshDrafts = buildSampleWardrobeDrafts(seg).filter(
       (d) => !existingKeys.has(`${d.category}|${d.name.trim().toLowerCase()}`),
     );
     if (freshDrafts.length === 0) {
@@ -223,7 +227,7 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
     setItems((prev) => [...prev, ...res.data]);
     setToast(copy.wardrobe.sampleLoaded);
     setActiveTab("lemari");
-  }, [items]);
+  }, [items, profile.segment]);
 
   // ---------- Aksi Profil ----------
 
@@ -233,7 +237,9 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
       setProfile(next);
       const res = await saveUserProfile(userId, next);
       if (!res.ok) {
-        setProfile(previous);
+        if (res.reason !== "missing_segment_column") {
+          setProfile(previous);
+        }
         setToast(messageForDbReason(res.reason));
       }
     },
@@ -296,7 +302,8 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
   };
 
   const activeMode = resolveMode(preferredMode, profile);
-  const isEmpty = loaded && !loadError && items.length === 0;
+  const needsSegmentOnboarding = loaded && !loadError && !profile.segment;
+  const isEmpty = loaded && !loadError && Boolean(profile.segment) && items.length === 0;
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 pb-32 pt-4 sm:px-8 lg:pb-16">
@@ -340,7 +347,36 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
         </div>
       </header>
 
-      {/* Pengantar hanya tampil saat lemari masih kosong. */}
+      {/* Sambutan 1-klik saat pengguna belum memilih preferensi gaya (Pria / Wanita / Wanita Berhijab). */}
+      {needsSegmentOnboarding && (
+        <section className="glass-2 rise-in mb-6 rounded-[28px] p-6 sm:p-8">
+          <p className="label-caps">{copy.onboarding.badge}</p>
+          <h1 className="mt-2 font-serif text-[32px] leading-tight sm:text-[44px]">
+            {copy.onboarding.title}
+          </h1>
+          <p className="mt-2 max-w-2xl">{copy.onboarding.subtitle}</p>
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {STYLE_SEGMENTS.map((seg) => (
+              <button
+                key={seg}
+                type="button"
+                onClick={() => void handleUpdateProfile({ ...profile, segment: seg })}
+                className="card-flat flex flex-col justify-between rounded-[22px] p-5 text-left transition-all hover:-translate-y-0.5 hover:bg-ivory/85"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-serif text-2xl">{copy.segments[seg]}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-wine text-ivory">
+                    <ArrowUpRight size={17} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                </div>
+                <p className="mt-2 text-sm opacity-90">{copy.segmentDescriptions[seg]}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Pengantar hanya tampil saat segmen sudah dipilih namun lemari masih kosong. */}
       {isEmpty && (
         <section className="glass-2 rise-in mb-6 rounded-[28px] p-6 sm:p-8">
           <h1 className="font-serif text-[44px] leading-none sm:text-[64px]">{copy.brand}</h1>
@@ -380,6 +416,7 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
         {activeTab === "lemari" && (
           <Wardrobe
             items={items}
+            segment={profile.segment}
             loaded={loaded}
             loadError={loadError}
             onRetryLoad={() => void loadAll()}
@@ -429,6 +466,7 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
           <SavedOutfits
             outfits={outfits}
             items={items}
+            defaultSegment={profile.segment}
             onDelete={handleDeleteOutfit}
             onOpenIdeas={() => setActiveTab("ide")}
           />

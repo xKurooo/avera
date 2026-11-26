@@ -13,7 +13,8 @@ import {
   undertoneList,
   zodiacList,
 } from "@/lib/palette";
-import type { Mode, StyleProfile, Undertone, ZodiacId } from "@/lib/types";
+import { STYLE_SEGMENTS } from "@/lib/types";
+import type { Mode, StyleProfile, StyleSegment, Undertone, ZodiacId } from "@/lib/types";
 
 interface ProfileFormProps {
   profile: StyleProfile;
@@ -62,6 +63,46 @@ export default function ProfileForm({
           {copy.profile.title} <em>{copy.profile.titleItalic}</em>
         </h1>
         <p className="mt-2 max-w-xl">{copy.profile.subtitle}</p>
+      </div>
+
+      {/* Kartu Preferensi Gaya & Siluet (Pria / Wanita / Wanita Berhijab) */}
+      <div className="glass-2 rounded-[28px] p-5 sm:p-6">
+        <p className="label-caps">{copy.profile.segmentLabel}</p>
+        <h2 className="mt-1 font-serif text-2xl sm:text-[28px]">{copy.profile.segmentTitle}</h2>
+
+        <div
+          role="radiogroup"
+          aria-label={copy.profile.segmentTitle}
+          className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3"
+        >
+          {STYLE_SEGMENTS.map((s: StyleSegment) => {
+            const selected = profile.segment === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onChangeProfile({ ...profile, segment: s })}
+                className={`flex flex-col justify-between rounded-[20px] border p-4 text-left transition-colors ${
+                  selected
+                    ? "border-cocoa bg-cocoa text-ivory on-dark"
+                    : "card-flat text-cocoa hover:bg-ivory/80"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-serif text-2xl">{copy.segments[s]}</span>
+                  {selected && (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ivory text-cocoa">
+                      <Check size={14} strokeWidth={2} aria-hidden="true" />
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-sm opacity-90">{copy.segmentDescriptions[s]}</p>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Kartu Zodiak: grid 12 pilihan dengan rentang tanggal */}

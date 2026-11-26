@@ -1,18 +1,18 @@
 "use client";
 
-// Papan Outfit 2.5D Interaktif (Opsi B — tanpa library tambahan):
-// - Manekin butik pahatan 2.5D netral gender dengan gradasi volume cahaya & bayangan.
-// - Pakaian digambar mengikuti anatomi bahu, dada, pinggang, kepala, dan tungkai manekin
-//   lengkap dengan lipatan kain (drape) dan kedalaman ruang 3D (translateZ).
-// - Jika pakaian memiliki foto asli, pakaian tetap membungkus tubuh manekin dengan warnanya
-//   ditambah lencana foto kaca melayang di sisi zona terkait (tidak menimpa badan secara kaku).
-// - Bisa disentuh & digeser (atau digerakkan dengan mouse) untuk memutar sudut pandang 3D.
+// Papan Outfit 3D Interaktif (Three.js / WebGL):
+// - Mendukung 2 postur anatomi Manekin 3D sesuai segmen:
+//   1. Postur Maskulin (segment = "pria"): bahu bidang, dada & pinggang lurus (V-taper), kemeja & celana lurus.
+//   2. Postur Feminin (segment = "wanita" | "hijab"): kurva dress form anggun, serta tudung hijab 3D khusus segmen berhijab.
+// - Putaran 360° penuh dengan sentuhan jari atau mouse (beserta inersia lembut).
+// - Untuk kartu mini (compact) di daftar Tersimpan, dipotret satu kali memakai offscreen renderer bersama.
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import * as THREE from "three";
 import { Rotate3d } from "lucide-react";
 import { copy } from "@/lib/copy";
-import type { AccessoryType, Category } from "@/lib/types";
+import type { AccessoryType, Category, StyleSegment } from "@/lib/types";
 
 export interface BoardItem {
   id: string;
@@ -27,601 +27,815 @@ export interface BoardItem {
 
 interface OutfitBoardProps {
   items: BoardItem[];
+  segment?: StyleSegment;
   loading?: boolean;
   compact?: boolean;
 }
 
-interface PhotoBadgeSpec {
-  x: number;
-  y: number;
+interface ThemePalette {
+  ivory: string;
+  batter: string;
+  caramel: string;
+  cocoa: string;
 }
 
-// Posisi lencana foto kecil di tepi manekin (agar foto terlihat jelas tanpa menutupi anatomi baju).
-const PHOTO_BADGE_POS: Record<Category, PhotoBadgeSpec> = {
-  hijab: { x: 80, y: 12 },
-  atasan: { x: 82, y: 36 },
-  bawahan: { x: 80, y: 66 },
-  sepatu: { x: 80, y: 90 },
-  aksesoris: { x: 18, y: 26 },
-};
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
+function readThemePalette(): ThemePalette {
+  const styles = getComputedStyle(document.documentElement);
+  const pick = (name: string) => styles.getPropertyValue(name).trim() || "rgb(248, 241, 227)";
+  return {
+    ivory: pick("--ivory"),
+    batter: pick("--batter"),
+    caramel: pick("--caramel"),
+    cocoa: pick("--cocoa"),
+  };
 }
 
-export default function OutfitBoard({
-  items,
-  loading = false,
-  compact = false,
-}: OutfitBoardProps) {
-  const uid = useId().replace(/:/g, "");
-  const containerRef = useRef<HTMLDivElement>(null);
-  const dragStartRef = useRef<{ x: number; y: number; rotX: number; rotY: number } | null>(null);
+function applyFabricDrape(
+  geometry: THREE.BufferGeometry,
+  folds: number,
+  amplitude: number,
+  yMin: number,
+  yMax: number,
+) {
+  const pos = geometry.attributes.position;
+  const span = Math.max(0.001, yMax - yMin);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r < 0.02) continue;
+    const angle = Math.atan2(z, x);
+    const t = Math.max(0, Math.min(1, (yMax - y) / span));
+    const wave = 1 + amplitude * t * Math.sin(angle * folds);
+    pos.setX(i, x * wave);
+    pos.setZ(i, z * wave);
+  }
+  geometry.computeVertexNormals();
+}
 
-  const [rotY, setRotY] = useState(0);
-  const [rotX, setRotX] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
+function buildMannequinScene(
+  items: BoardItem[],
+  segment: StyleSegment,
+  theme: ThemePalette,
+): {
+  root: THREE.Group;
+  dispose: () => void;
+} {
+  const isMale = segment === "pria";
+  const allowHijab = segment === "hijab";
 
-  const interactive = !compact && !loading;
+  const disposables: { dispose: () => void }[] = [];
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    disposables.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    disposables.push(m);
+    return m;
+  };
 
+  const root = new THREE.Group();
+
+  const linenColor = new THREE.Color(theme.ivory).lerp(new THREE.Color(theme.batter), 0.38);
+  const linenMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: linenColor,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+  );
+  const woodMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color(theme.caramel),
+      roughness: 0.42,
+      metalness: 0.14,
+    }),
+  );
+  const darkWoodMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color(theme.cocoa),
+      roughness: 0.48,
+      metalness: 0.16,
+    }),
+  );
+  const soleMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color(theme.ivory),
+      roughness: 0.55,
+      metalness: 0.05,
+    }),
+  );
+
+  const fabricMaterial = (item: BoardItem, roughness = 0.76) =>
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(item.colorHex),
+        roughness,
+        metalness: 0.04,
+        side: THREE.DoubleSide,
+        transparent: Boolean(item.deleted),
+        opacity: item.deleted ? 0.52 : 1,
+      }),
+    );
+
+  const metalMaterial = (item: BoardItem) =>
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(item.colorHex),
+        roughness: 0.25,
+        metalness: 0.78,
+        transparent: Boolean(item.deleted),
+        opacity: item.deleted ? 0.55 : 1,
+      }),
+    );
+
+  // ---------- 1. Panggung & Tiang Penyangga Manekin ----------
+  const baseDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.64, 0.7, 0.075, 48)),
+    darkWoodMat,
+  );
+  baseDisc.position.y = -1.94;
+  root.add(baseDisc);
+
+  const baseTrim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.63, 0.014, 12, 48)),
+    woodMat,
+  );
+  baseTrim.rotation.x = Math.PI / 2;
+  baseTrim.position.y = -1.90;
+  root.add(baseTrim);
+
+  const pole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.032, 0.042, 1.82, 20)),
+    woodMat,
+  );
+  pole.position.y = -1.0;
+  root.add(pole);
+
+  // ---------- 2. Torso (Maskulin V-Taper Lurus vs Feminin Dress Form) ----------
+  const torsoCurve = isMale
+    ? new THREE.SplineCurve([
+        new THREE.Vector2(0.001, -0.20),
+        new THREE.Vector2(0.28, -0.18),
+        new THREE.Vector2(0.335, -0.02),
+        new THREE.Vector2(0.335, 0.16),
+        new THREE.Vector2(0.34, 0.34),
+        new THREE.Vector2(0.365, 0.54),
+        new THREE.Vector2(0.39, 0.74),
+        new THREE.Vector2(0.425, 0.89),
+        new THREE.Vector2(0.19, 0.99),
+        new THREE.Vector2(0.125, 1.08),
+        new THREE.Vector2(0.12, 1.18),
+        new THREE.Vector2(0.001, 1.19),
+      ])
+    : new THREE.SplineCurve([
+        new THREE.Vector2(0.001, -0.20),
+        new THREE.Vector2(0.24, -0.18),
+        new THREE.Vector2(0.34, -0.03),
+        new THREE.Vector2(0.32, 0.12),
+        new THREE.Vector2(0.255, 0.32),
+        new THREE.Vector2(0.305, 0.52),
+        new THREE.Vector2(0.355, 0.72),
+        new THREE.Vector2(0.365, 0.87),
+        new THREE.Vector2(0.165, 0.98),
+        new THREE.Vector2(0.108, 1.07),
+        new THREE.Vector2(0.102, 1.18),
+        new THREE.Vector2(0.001, 1.19),
+      ]);
+
+  const torsoDepth = isMale ? 0.72 : 0.68;
+  const torsoGeo = trackGeo(new THREE.LatheGeometry(torsoCurve.getPoints(44), 48));
+  const torso = new THREE.Mesh(torsoGeo, linenMat);
+  torso.scale.set(1, 1, torsoDepth);
+  root.add(torso);
+
+  const neckRadius = isMale ? 0.124 : 0.108;
+  const neckCap = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(neckRadius, neckRadius + 0.006, 0.046, 32)),
+    woodMat,
+  );
+  neckCap.position.y = 1.19;
+  neckCap.scale.set(1, 1, 0.8);
+  root.add(neckCap);
+
+  const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 36, 32)), linenMat);
+  head.position.y = 1.49;
+  head.scale.set(isMale ? 0.86 : 0.82, 1.1, isMale ? 0.92 : 0.88);
+  root.add(head);
+
+  // ---------- 3. Ekstraksi Item Pakaian ----------
   const bawahan = items.find((i) => i.category === "bawahan");
   const atasan = items.find((i) => i.category === "atasan");
-  const hijab = items.find((i) => i.category === "hijab");
+  const hijab = allowHijab ? items.find((i) => i.category === "hijab") : undefined;
   const sepatu = items.find((i) => i.category === "sepatu");
   const accessories = items.filter((i) => i.category === "aksesoris").slice(0, 3);
 
-  // Menempatkan aksesoris pada slot anatomi yang berbeda agar tidak bertumpuk.
   const accessorySlots: { item: BoardItem; slot: AccessoryType }[] = [];
   const usedSlots = new Set<AccessoryType>();
   const slotOrder: AccessoryType[] = ["kalung", "jam", "cincin", "lainnya"];
-
   for (const acc of accessories) {
-    const preferred: AccessoryType = acc.accessoryType ?? "lainnya";
-    const chosen = !usedSlots.has(preferred)
-      ? preferred
+    const pref: AccessoryType = acc.accessoryType ?? "lainnya";
+    const chosen = !usedSlots.has(pref)
+      ? pref
       : (slotOrder.find((s) => !usedSlots.has(s)) ?? "lainnya");
     usedSlots.add(chosen);
     accessorySlots.push({ item: acc, slot: chosen });
   }
 
-  // Daftar item berfoto untuk ditampilkan sebagai gelembung pratinjau melayang di samping manekin.
-  const photoItems = items.filter((i) => Boolean(i.photo));
+  const topMat = atasan ? fabricMaterial(atasan, 0.74) : null;
 
-  // ---------- Interaksi Sentuh & Geser 2.5D ----------
+  // ---------- 4. Lengan Artikulasi Kiri (-1) & Kanan (+1) ----------
+  const shoulderX = isMale ? 0.445 : 0.385;
+  const armSplay = isMale ? 0.085 : 0.11;
+  const upperArmR = isMale ? 0.066 : 0.058;
+  const foreArmR = isMale ? 0.056 : 0.049;
 
-  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!interactive) return;
-    // Abaikan jika mengetuk tombol reset sudut.
-    if ((e.target as HTMLElement).closest("button")) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStartRef.current = { x: e.clientX, y: e.clientY, rotX, rotY };
-    setIsDragging(true);
+  const buildArm = (side: -1 | 1) => {
+    const shoulderPivot = new THREE.Group();
+    shoulderPivot.position.set(side * shoulderX, 0.86, 0);
+    shoulderPivot.rotation.z = side * armSplay;
+    root.add(shoulderPivot);
+
+    const shoulderJoint = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(isMale ? 0.074 : 0.068, 22, 18)),
+      woodMat,
+    );
+    shoulderPivot.add(shoulderJoint);
+
+    const upperArm = new THREE.Mesh(
+      trackGeo(new THREE.CapsuleGeometry(upperArmR, 0.34, 10, 22)),
+      linenMat,
+    );
+    upperArm.position.y = -0.22;
+    shoulderPivot.add(upperArm);
+
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.y = -0.44;
+    elbowPivot.rotation.x = isMale ? -0.09 : -0.15;
+    shoulderPivot.add(elbowPivot);
+
+    const elbowJoint = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(isMale ? 0.058 : 0.052, 20, 16)),
+      woodMat,
+    );
+    elbowPivot.add(elbowJoint);
+
+    const foreArm = new THREE.Mesh(
+      trackGeo(new THREE.CapsuleGeometry(foreArmR, 0.32, 10, 22)),
+      linenMat,
+    );
+    foreArm.position.y = -0.20;
+    elbowPivot.add(foreArm);
+
+    const hand = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(isMale ? 0.054 : 0.048, 20, 16)),
+      woodMat,
+    );
+    hand.position.y = -0.43;
+    hand.scale.set(0.76, 1.35, 0.58);
+    elbowPivot.add(hand);
+
+    if (topMat) {
+      const sleeveR = isMale ? 0.098 : 0.09;
+      const sleeveCap = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(sleeveR, 24, 20)),
+        topMat,
+      );
+      sleeveCap.scale.set(1.02, 1.08, 0.96);
+      shoulderPivot.add(sleeveCap);
+
+      const upperSleeveGeo = trackGeo(
+        new THREE.CylinderGeometry(sleeveR, sleeveR - 0.005, 0.44, 28, 8),
+      );
+      applyFabricDrape(upperSleeveGeo, 5, isMale ? 0.015 : 0.04, -0.22, 0.22);
+      const upperSleeve = new THREE.Mesh(upperSleeveGeo, topMat);
+      upperSleeve.position.y = -0.22;
+      shoulderPivot.add(upperSleeve);
+
+      const lowerSleeveGeo = trackGeo(
+        new THREE.CylinderGeometry(sleeveR - 0.008, sleeveR - 0.014, 0.29, 28, 8),
+      );
+      applyFabricDrape(lowerSleeveGeo, 5, isMale ? 0.015 : 0.04, -0.145, 0.145);
+      const lowerSleeve = new THREE.Mesh(lowerSleeveGeo, topMat);
+      lowerSleeve.position.y = -0.145;
+      elbowPivot.add(lowerSleeve);
+    }
+
+    const watchEntry = accessorySlots.find((a) => a.slot === "jam");
+    if (side === -1 && watchEntry) {
+      const wMat = metalMaterial(watchEntry.item);
+      const strap = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(foreArmR + 0.006, 0.013, 12, 28)),
+        wMat,
+      );
+      strap.rotation.x = Math.PI / 2;
+      strap.position.y = -0.34;
+      elbowPivot.add(strap);
+
+      const dial = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.034, 0.034, 0.016, 24)),
+        soleMat,
+      );
+      dial.rotation.z = Math.PI / 2;
+      dial.position.set(-(foreArmR + 0.008), -0.34, 0.01);
+      elbowPivot.add(dial);
+    }
+
+    const ringEntry = accessorySlots.find((a) => a.slot === "cincin");
+    if (side === 1 && ringEntry) {
+      const rMat = metalMaterial(ringEntry.item);
+      const ring = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.025, 0.007, 10, 22)),
+        rMat,
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0.016, -0.44, 0.02);
+      elbowPivot.add(ring);
+    }
   };
 
-  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!interactive) return;
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
+  buildArm(-1);
+  buildArm(1);
 
-    if (dragStartRef.current) {
-      const dx = e.clientX - dragStartRef.current.x;
-      const dy = e.clientY - dragStartRef.current.y;
-      setRotY(clamp(dragStartRef.current.rotY + dx * 0.24, -28, 28));
-      setRotX(clamp(dragStartRef.current.rotX - dy * 0.14, -14, 14));
+  // ---------- 5. Tungkai Kaki Kiri (-1) & Kanan (+1) ----------
+  const legX = isMale ? 0.175 : 0.165;
+  for (const side of [-1, 1] as const) {
+    const leg = new THREE.Mesh(
+      trackGeo(
+        new THREE.CylinderGeometry(isMale ? 0.12 : 0.112, isMale ? 0.082 : 0.072, 1.54, 28),
+      ),
+      linenMat,
+    );
+    leg.position.set(side * legX, -0.89, 0);
+    leg.scale.set(0.95, 1, 0.92);
+    root.add(leg);
+
+    if (!sepatu) {
+      const foot = new THREE.Mesh(
+        trackGeo(new THREE.CapsuleGeometry(isMale ? 0.07 : 0.064, 0.14, 10, 20)),
+        woodMat,
+      );
+      foot.rotation.x = Math.PI / 2;
+      foot.position.set(side * legX, -1.73, 0.05);
+      foot.scale.set(0.95, 1, 0.74);
+      root.add(foot);
+    }
+  }
+
+  // ---------- 6. Bawahan 3D (Straight/Tapered Pria vs Kulot/High-Waist Wanita) ----------
+  if (bawahan) {
+    const botMat = fabricMaterial(bawahan, 0.78);
+    const hipCurve = isMale
+      ? new THREE.SplineCurve([
+          new THREE.Vector2(0.35, -0.12),
+          new THREE.Vector2(0.355, 0.02),
+          new THREE.Vector2(0.355, 0.18),
+          new THREE.Vector2(0.355, 0.30),
+        ])
+      : new THREE.SplineCurve([
+          new THREE.Vector2(0.34, -0.12),
+          new THREE.Vector2(0.362, -0.02),
+          new THREE.Vector2(0.345, 0.14),
+          new THREE.Vector2(0.278, 0.34),
+        ]);
+
+    const hipGeo = trackGeo(new THREE.LatheGeometry(hipCurve.getPoints(24), 48));
+    const hipMesh = new THREE.Mesh(hipGeo, botMat);
+    hipMesh.scale.set(1.02, 1, isMale ? 0.74 : 0.71);
+    root.add(hipMesh);
+
+    const waistY = isMale ? 0.30 : 0.34;
+    const waistR = isMale ? 0.358 : 0.282;
+    const waistBand = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(waistR, 0.016, 12, 48)),
+      botMat,
+    );
+    waistBand.rotation.x = Math.PI / 2;
+    waistBand.position.y = waistY;
+    waistBand.scale.set(1.02, isMale ? 0.74 : 0.71, 1);
+    root.add(waistBand);
+
+    for (const side of [-1, 1] as const) {
+      // Pria: celana straight-tapered meruncing rapi ke sepatu; Wanita: jatuh lebar anggun.
+      const topR = isMale ? 0.148 : 0.142;
+      const botR = isMale ? 0.118 : 0.15;
+      const legPantGeo = trackGeo(new THREE.CylinderGeometry(topR, botR, 1.54, 36, 16, false));
+      applyFabricDrape(legPantGeo, 6, isMale ? 0.016 : 0.048, -0.77, 0.77);
+      const legPant = new THREE.Mesh(legPantGeo, botMat);
+      legPant.position.set(side * legX, -0.85, 0);
+      legPant.scale.set(0.98, 1, 0.92);
+      root.add(legPant);
+    }
+  }
+
+  // ---------- 7. Atasan 3D (Regular/Boxy Pria vs Dress-Fit Wanita) ----------
+  if (atasan && topMat) {
+    const shirtCurve = isMale
+      ? new THREE.SplineCurve([
+          new THREE.Vector2(0.382, 0.04),
+          new THREE.Vector2(0.378, 0.24),
+          new THREE.Vector2(0.382, 0.44),
+          new THREE.Vector2(0.405, 0.64),
+          new THREE.Vector2(0.432, 0.80),
+          new THREE.Vector2(0.455, 0.90),
+          new THREE.Vector2(0.21, 1.00),
+          new THREE.Vector2(0.148, 1.04),
+        ])
+      : new THREE.SplineCurve([
+          new THREE.Vector2(0.388, 0.05),
+          new THREE.Vector2(0.355, 0.22),
+          new THREE.Vector2(0.312, 0.38),
+          new THREE.Vector2(0.362, 0.58),
+          new THREE.Vector2(0.392, 0.76),
+          new THREE.Vector2(0.398, 0.89),
+          new THREE.Vector2(0.185, 0.99),
+          new THREE.Vector2(0.132, 1.03),
+        ]);
+
+    const shirtGeo = trackGeo(new THREE.LatheGeometry(shirtCurve.getPoints(36), 52));
+    applyFabricDrape(shirtGeo, 7, isMale ? 0.012 : 0.036, 0.04, 1.04);
+    const shirtMesh = new THREE.Mesh(shirtGeo, topMat);
+    shirtMesh.scale.set(1.02, 1, isMale ? 0.76 : 0.73);
+    root.add(shirtMesh);
+
+    const collarR = isMale ? 0.152 : 0.136;
+    const collar = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(collarR, 0.022, 14, 40)),
+      topMat,
+    );
+    collar.rotation.x = Math.PI / 2 + 0.08;
+    collar.position.set(0, 1.04, 0.01);
+    collar.scale.set(1.02, 0.82, 1);
+    root.add(collar);
+  }
+
+  // ---------- 8. Hijab 3D (Khusus Segmen Wanita Berhijab) ----------
+  if (hijab) {
+    const hijabMat = fabricMaterial(hijab, 0.72);
+
+    const capGeo = trackGeo(
+      new THREE.SphereGeometry(0.258, 36, 32, 0, Math.PI * 2, 0, Math.PI * 0.68),
+    );
+    const capMesh = new THREE.Mesh(capGeo, hijabMat);
+    capMesh.position.set(0, 1.49, -0.01);
+    capMesh.rotation.x = -Math.PI / 2 + 0.14;
+    capMesh.scale.set(0.87, 1.12, 0.94);
+    root.add(capMesh);
+
+    const faceTrim = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.195, 0.02, 14, 40)),
+      hijabMat,
+    );
+    faceTrim.position.set(0, 1.47, 0.135);
+    faceTrim.scale.set(0.78, 1.06, 0.65);
+    root.add(faceTrim);
+
+    const drapeCurve = new THREE.SplineCurve([
+      new THREE.Vector2(0.395, 0.74),
+      new THREE.Vector2(0.34, 0.88),
+      new THREE.Vector2(0.23, 1.03),
+      new THREE.Vector2(0.175, 1.18),
+      new THREE.Vector2(0.185, 1.30),
+    ]);
+    const drapeGeo = trackGeo(new THREE.LatheGeometry(drapeCurve.getPoints(28), 48));
+    applyFabricDrape(drapeGeo, 6, 0.045, 0.74, 1.30);
+    const drapeMesh = new THREE.Mesh(drapeGeo, hijabMat);
+    drapeMesh.scale.set(1.04, 1, 0.8);
+    root.add(drapeMesh);
+  }
+
+  // ---------- 9. Sepatu 3D Bersol Terang ----------
+  if (sepatu) {
+    const shoeMat = fabricMaterial(sepatu, 0.48);
+    const shoeR = isMale ? 0.09 : 0.082;
+    const shoeLen = isMale ? 0.185 : 0.16;
+
+    for (const side of [-1, 1] as const) {
+      const shoeGroup = new THREE.Group();
+      shoeGroup.position.set(side * legX, -1.73, 0.058);
+      root.add(shoeGroup);
+
+      const upper = new THREE.Mesh(
+        trackGeo(new THREE.CapsuleGeometry(shoeR, shoeLen, 12, 24)),
+        shoeMat,
+      );
+      upper.rotation.x = Math.PI / 2;
+      upper.scale.set(0.96, 1, 0.78);
+      shoeGroup.add(upper);
+
+      const ankle = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(shoeR, shoeR + 0.006, 0.11, 24)),
+        shoeMat,
+      );
+      ankle.position.set(0, 0.065, -0.05);
+      shoeGroup.add(ankle);
+
+      const sole = new THREE.Mesh(
+        trackGeo(new THREE.CapsuleGeometry(shoeR + 0.005, shoeLen + 0.015, 10, 24)),
+        soleMat,
+      );
+      sole.rotation.x = Math.PI / 2;
+      sole.position.set(0, -0.048, 0.004);
+      sole.scale.set(0.98, 1.02, 0.34);
+      shoeGroup.add(sole);
+    }
+  }
+
+  // ---------- 10. Kalung & Aksesoris Dada 3D ----------
+  const necklaceEntry = accessorySlots.find((a) => a.slot === "kalung");
+  if (necklaceEntry) {
+    const nMat = metalMaterial(necklaceEntry.item);
+    const chainR = isMale ? 0.205 : 0.185;
+    const chain = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(chainR, 0.009, 12, 44)),
+      nMat,
+    );
+    chain.rotation.x = Math.PI / 2 + 0.32;
+    chain.position.set(0, 0.96, 0.04);
+    chain.scale.set(1, 0.86, 1);
+    root.add(chain);
+
+    const pendant = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.034, 0)), nMat);
+    pendant.position.set(0, 0.84, isMale ? 0.25 : 0.225);
+    root.add(pendant);
+  }
+
+  const broochEntry = accessorySlots.find((a) => a.slot === "lainnya");
+  if (broochEntry) {
+    const bMat = metalMaterial(broochEntry.item);
+    const brooch = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.035, 1)), bMat);
+    brooch.position.set(-0.15, 0.74, isMale ? 0.295 : 0.275);
+    root.add(brooch);
+  }
+
+  return {
+    root,
+    dispose: () => {
+      for (const d of disposables) d.dispose();
+    },
+  };
+}
+
+function setupStudioLights(scene: THREE.Scene, theme: ThemePalette) {
+  const hemi = new THREE.HemisphereLight(
+    new THREE.Color(theme.ivory),
+    new THREE.Color(theme.cocoa),
+    1.15,
+  );
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(new THREE.Color(theme.ivory), 1.45);
+  keyLight.position.set(2.6, 3.8, 4.2);
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(new THREE.Color(theme.batter), 0.65);
+  fillLight.position.set(-3.0, 1.5, 2.2);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(new THREE.Color(theme.ivory), 0.85);
+  rimLight.position.set(0.5, 2.8, -3.8);
+  scene.add(rimLight);
+}
+
+let sharedThumbRenderer: THREE.WebGLRenderer | null = null;
+
+function renderCompactSnapshot(items: BoardItem[], segment: StyleSegment): string | null {
+  try {
+    if (!sharedThumbRenderer) {
+      sharedThumbRenderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+      });
+      sharedThumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      sharedThumbRenderer.setSize(300, 600, false);
+    }
+
+    const theme = readThemePalette();
+    const scene = new THREE.Scene();
+    setupStudioLights(scene, theme);
+
+    const { root, dispose } = buildMannequinScene(items, segment, theme);
+    root.rotation.y = -0.34;
+    scene.add(root);
+
+    const camera = new THREE.PerspectiveCamera(34, 0.5, 0.1, 25);
+    camera.position.set(0, 0.06, 6.8);
+    camera.lookAt(0, -0.08, 0);
+
+    sharedThumbRenderer.render(scene, camera);
+    const dataUrl = sharedThumbRenderer.domElement.toDataURL("image/png");
+    dispose();
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
+export default function OutfitBoard({
+  items,
+  segment = "wanita",
+  loading = false,
+  compact = false,
+}: OutfitBoardProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rotStateRef = useRef({
+    yaw: -0.26,
+    pitch: 0.04,
+    velYaw: 0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    autoSpin: true,
+  });
+
+  const [isTurned, setIsTurned] = useState(false);
+  const [compactImg, setCompactImg] = useState<string | null>(null);
+
+  const itemsKey = useMemo(
+    () =>
+      `${segment}|` +
+      items
+        .map(
+          (i) =>
+            `${i.id}:${i.category}:${i.accessoryType ?? ""}:${i.colorHex}:${i.deleted ? 1 : 0}`,
+        )
+        .join("|"),
+    [items, segment],
+  );
+
+  useEffect(() => {
+    if (!compact) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- merender snapshot kanvas WebGL hanya bisa dijalankan di browser
+    setCompactImg(renderCompactSnapshot(items, segment));
+  }, [compact, items, segment, itemsKey]);
+
+  useEffect(() => {
+    if (compact) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) {
+      rotStateRef.current.autoSpin = false;
+    }
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
+    } catch {
       return;
     }
 
-    // Untuk mouse di desktop: miringkan halus mengikuti posisi kursor.
-    if (e.pointerType === "mouse") {
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      setRotY(clamp(nx * 36, -20, 20));
-      setRotX(clamp(-ny * 18, -10, 10));
-    }
-  };
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (dragStartRef.current) {
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // Aman diabaikan bila pointer sudah lepas.
+    const theme = readThemePalette();
+    const scene = new THREE.Scene();
+    setupStudioLights(scene, theme);
+
+    const { root, dispose } = buildMannequinScene(items, segment, theme);
+    scene.add(root);
+
+    const camera = new THREE.PerspectiveCamera(34, 0.5, 0.1, 25);
+    camera.position.set(0, 0.06, 6.8);
+    camera.lookAt(0, -0.08, 0);
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const w = Math.max(1, parent.clientWidth);
+      const h = Math.max(1, parent.clientHeight);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+
+    const ro = new ResizeObserver(resize);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
+
+    let frameId = 0;
+    const animate = () => {
+      frameId = window.requestAnimationFrame(animate);
+      const st = rotStateRef.current;
+
+      if (!st.dragging) {
+        if (Math.abs(st.velYaw) > 0.0002) {
+          st.yaw += st.velYaw;
+          st.velYaw *= 0.92;
+        } else if (st.autoSpin && !reducedMotion && !loading) {
+          st.yaw += 0.0045;
+        }
       }
-      dragStartRef.current = null;
-      setIsDragging(false);
+
+      root.rotation.y = st.yaw;
+      root.rotation.x = st.pitch;
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      ro.disconnect();
+      dispose();
+      renderer.dispose();
+    };
+  }, [compact, items, segment, itemsKey, loading]);
+
+  const onPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (compact || loading) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const st = rotStateRef.current;
+    st.dragging = true;
+    st.autoSpin = false;
+    st.velYaw = 0;
+    st.lastX = e.clientX;
+    st.lastY = e.clientY;
+    setIsTurned(true);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    const st = rotStateRef.current;
+    if (!st.dragging) return;
+    const dx = e.clientX - st.lastX;
+    const dy = e.clientY - st.lastY;
+    st.lastX = e.clientX;
+    st.lastY = e.clientY;
+
+    const deltaYaw = dx * 0.014;
+    st.yaw += deltaYaw;
+    st.velYaw = deltaYaw * 0.65;
+    st.pitch = Math.max(-0.28, Math.min(0.32, st.pitch + dy * 0.006));
+  };
+
+  const onPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    const st = rotStateRef.current;
+    if (!st.dragging) return;
+    st.dragging = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Aman diabaikan.
     }
   };
 
-  const handlePointerLeave = (e: PointerEvent<HTMLDivElement>) => {
-    if (!interactive) return;
-    if (e.pointerType === "mouse" && !dragStartRef.current) {
-      setRotX(0);
-      setRotY(0);
-    }
+  const resetFront = () => {
+    const st = rotStateRef.current;
+    st.yaw = -0.26;
+    st.pitch = 0.04;
+    st.velYaw = 0;
+    st.autoSpin = true;
+    setIsTurned(false);
   };
-
-  const resetAngle = () => {
-    setRotX(0);
-    setRotY(0);
-  };
-
-  const isTilted = Math.abs(rotX) > 1 || Math.abs(rotY) > 1;
-  const sheenX = 50 + rotY * 1.4;
-  const sheenY = 38 - rotX * 1.6;
 
   return (
     <div
-      ref={containerRef}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onPointerLeave={handlePointerLeave}
-      style={{ perspective: "920px" }}
       className={`relative mx-auto aspect-[1/2] w-full select-none overflow-hidden rounded-[24px] border border-ivory/35 bg-ivory/15 ${
         compact ? "max-w-[150px]" : "max-w-[280px]"
-      } ${interactive ? "cursor-grab touch-none active:cursor-grabbing" : ""} ${
-        loading ? "shimmer" : ""
-      }`}
+      } ${loading ? "shimmer" : ""}`}
     >
-      {/* Panggung 3D yang berputar mengikuti sentuhan/mouse */}
-      <div
-        role="img"
-        aria-label={copy.ideas.boardLabel}
-        style={{
-          transform: interactive
-            ? `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`
-            : undefined,
-          transformStyle: "preserve-3d",
-          transition: isDragging ? "none" : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-        className="relative h-full w-full"
-      >
-        {/* Lapisan -1 (Kedalaman belakang): Aura hangat senja & bayangan panggung bawah */}
-        <div
-          aria-hidden="true"
-          style={{ transform: "translateZ(-26px)" }}
-          className="pointer-events-none absolute inset-0"
-        >
-          <div className="absolute left-1/2 top-[24%] h-[42%] w-[78%] -translate-x-1/2 rounded-full bg-olive/45 blur-2xl" />
-          <div className="absolute left-1/2 top-[56%] h-[38%] w-[74%] -translate-x-1/2 rounded-full bg-batter/55 blur-2xl" />
-          <div className="absolute bottom-[3%] left-1/2 h-[6%] w-[62%] -translate-x-1/2 rounded-full bg-cocoa/35 blur-md" />
-        </div>
-
-        {/* Lapisan 0: Tubuh Manekin Butik Pahatan 2.5D */}
-        <svg
-          viewBox="0 0 220 440"
-          fill="none"
-          aria-hidden="true"
-          style={{ transform: "translateZ(0px)" }}
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        >
-          <defs>
-            {/* Gradasi pencahayaan 3D tubuh manekin */}
-            <linearGradient id={`${uid}-body`} x1="0%" y1="0%" x2="100%" y2="15%">
-              <stop offset="0%" stopColor="var(--ivory)" stopOpacity="0.95" />
-              <stop offset="58%" stopColor="var(--batter)" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="var(--caramel)" stopOpacity="0.52" />
-            </linearGradient>
-            <linearGradient id={`${uid}-limb`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="var(--ivory)" stopOpacity="0.9" />
-              <stop offset="65%" stopColor="var(--batter)" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="var(--caramel)" stopOpacity="0.48" />
-            </linearGradient>
-            <linearGradient id={`${uid}-stand`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="var(--caramel)" stopOpacity="0.7" />
-              <stop offset="50%" stopColor="var(--ivory)" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="var(--cocoa)" stopOpacity="0.65" />
-            </linearGradient>
-          </defs>
-
-          {/* Panggung & tiang penyangga manekin butik di bagian bawah */}
-          <ellipse
-            cx="110"
-            cy="420"
-            rx="46"
-            ry="8"
-            fill={`url(#${uid}-stand)`}
-            stroke="rgba(68, 45, 28, 0.35)"
-            strokeWidth="1.2"
-          />
-          <rect x="107" y="218" width="6" height="200" rx="3" fill={`url(#${uid}-stand)`} opacity="0.55" />
-
-          {/* Kepala & dagu bervolume */}
-          <ellipse
-            cx="110"
-            cy="44"
-            rx="21"
-            ry="27"
-            fill={`url(#${uid}-body)`}
-            stroke="rgba(68, 45, 28, 0.32)"
-            strokeWidth="1.4"
-          />
-          {/* Garis kontur halus tengah wajah manekin butik */}
-          {!hijab && (
-            <path
-              d="M110 20 C112 36 112 52 110 68"
-              stroke="rgba(68, 45, 28, 0.14)"
-              strokeWidth="1.1"
-              strokeLinecap="round"
-            />
-          )}
-
-          {/* Leher & cincin kayu leher manekin */}
-          <path
-            d="M101 69 L119 69 L121 86 C115 90 105 90 99 86 Z"
-            fill={`url(#${uid}-limb)`}
-            stroke="rgba(68, 45, 28, 0.28)"
-            strokeWidth="1.3"
-          />
-
-          {/* Lengan kiri dan kanan proporsional */}
-          <path
-            d="M64 94 C52 98 44 114 40 152 L36 204 C35 211 43 213 46 206 L55 158 L66 118 Z"
-            fill={`url(#${uid}-limb)`}
-            stroke="rgba(68, 45, 28, 0.28)"
-            strokeWidth="1.3"
-          />
-          <path
-            d="M156 94 C168 98 176 114 180 152 L184 204 C185 211 177 213 174 206 L165 158 L154 118 Z"
-            fill={`url(#${uid}-limb)`}
-            stroke="rgba(68, 45, 28, 0.28)"
-            strokeWidth="1.3"
-          />
-
-          {/* Tungkai kaki kiri dan kanan */}
-          <path
-            d="M78 214 L106 214 L102 378 C101 384 85 384 84 378 Z"
-            fill={`url(#${uid}-limb)`}
-            stroke="rgba(68, 45, 28, 0.26)"
-            strokeWidth="1.3"
-          />
-          <path
-            d="M114 214 L142 214 L136 378 C135 384 119 384 118 378 Z"
-            fill={`url(#${uid}-limb)`}
-            stroke="rgba(68, 45, 28, 0.26)"
-            strokeWidth="1.3"
-          />
-
-          {/* Torso manekin butik netral gender (bahu melengkung, dada & pinggang halus) */}
-          <path
-            d="M64 92 C78 82 96 82 110 84 C124 82 142 82 156 92 L148 156 C145 178 143 196 144 216 C122 222 98 222 76 216 C77 196 75 178 72 156 Z"
-            fill={`url(#${uid}-body)`}
-            stroke="rgba(68, 45, 28, 0.3)"
-            strokeWidth="1.4"
-          />
-          {/* Jahitan konstruksi tengah manekin butik */}
-          <path
-            d="M110 86 L110 218 M76 142 Q110 148 144 142"
-            stroke="rgba(68, 45, 28, 0.14)"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-        </svg>
-
-        {/* Lapisan 1 (translateZ 10px): Bawahan membungkus pinggang & tungkai manekin */}
-        {bawahan && (
-          <svg
-            viewBox="0 0 220 440"
-            fill="none"
-            aria-hidden="true"
-            style={{ transform: "translateZ(10px)" }}
-            className={`pointer-events-none absolute inset-0 h-full w-full ${
-              bawahan.deleted ? "opacity-55" : ""
-            }`}
-          >
-            <defs>
-              <linearGradient id={`${uid}-bot-shade`} x1="0%" y1="0%" x2="100%" y2="10%">
-                <stop offset="0%" stopColor="rgba(255,255,255,0.22)" />
-                <stop offset="50%" stopColor="rgba(255,255,255,0)" />
-                <stop offset="100%" stopColor="rgba(0,0,0,0.22)" />
-              </linearGradient>
-            </defs>
-            <title>{`${bawahan.name} (${bawahan.colorName})`}</title>
-            {/* Bayangan jatuh bawahan ke mata kaki */}
-            <ellipse cx="92" cy="378" rx="14" ry="4" fill="rgba(68, 45, 28, 0.25)" />
-            <ellipse cx="128" cy="378" rx="14" ry="4" fill="rgba(68, 45, 28, 0.25)" />
-            {/* Siluet celana/kulot proporsional membungkus pinggang dan kaki */}
-            <path
-              d="M74 204 Q110 210 146 204 L152 374 Q128 380 113 374 L110 248 L107 374 Q92 380 68 374 Z"
-              fill={bawahan.colorHex}
-              stroke="var(--ivory)"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M74 204 Q110 210 146 204 L152 374 Q128 380 113 374 L110 248 L107 374 Q92 380 68 374 Z"
-              fill={`url(#${uid}-bot-shade)`}
-            />
-            {/* Ban pinggang, saku, dan garis lipatan tengah kain (pleats) */}
-            <path
-              d="M75 215 Q110 221 145 215 M90 222 L90 366 M130 222 L130 366 M76 220 Q84 234 75 242 M144 220 Q136 234 145 242"
-              stroke="rgba(248, 241, 227, 0.42)"
-              strokeWidth="1.1"
-              strokeLinecap="round"
-            />
-          </svg>
-        )}
-
-        {/* Lapisan 2 (translateZ 18px): Atasan membungkus bahu, lengan, dan torso manekin */}
-        {atasan && (
-          <svg
-            viewBox="0 0 220 440"
-            fill="none"
-            aria-hidden="true"
-            style={{ transform: "translateZ(18px)" }}
-            className={`pointer-events-none absolute inset-0 h-full w-full ${
-              atasan.deleted ? "opacity-55" : ""
-            }`}
-          >
-            <defs>
-              <linearGradient id={`${uid}-top-shade`} x1="0%" y1="0%" x2="100%" y2="20%">
-                <stop offset="0%" stopColor="rgba(255,255,255,0.26)" />
-                <stop offset="48%" stopColor="rgba(255,255,255,0.02)" />
-                <stop offset="100%" stopColor="rgba(0,0,0,0.24)" />
-              </linearGradient>
-            </defs>
-            <title>{`${atasan.name} (${atasan.colorName})`}</title>
-            {/* Bayangan jatuh keliman baju di atas bawahan */}
-            <path
-              d="M70 218 Q110 228 150 218"
-              stroke="rgba(68, 45, 28, 0.28)"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            {/* Potongan baju membungkus bahu dan lengan manekin */}
-            <path
-              d="M95 82 Q110 95 125 82 C142 84 156 90 165 102 L183 166 L165 172 L151 124 L151 216 Q110 224 69 216 L69 124 L55 172 L37 166 L55 102 C64 90 78 84 95 82 Z"
-              fill={atasan.colorHex}
-              stroke="var(--ivory)"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M95 82 Q110 95 125 82 C142 84 156 90 165 102 L183 166 L165 172 L151 124 L151 216 Q110 224 69 216 L69 124 L55 172 L37 166 L55 102 C64 90 78 84 95 82 Z"
-              fill={`url(#${uid}-top-shade)`}
-            />
-            {/* Detail kerah, jahitan bahu, dan lipatan kain halus */}
-            <path
-              d="M92 84 Q110 102 128 84 M69 124 L59 102 M151 124 L161 102 M96 176 Q92 198 95 215 M124 182 Q127 200 124 215"
-              stroke="rgba(248, 241, 227, 0.45)"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-            />
-          </svg>
-        )}
-
-        {/* Lapisan 3 (translateZ 20px): Sepatu 3D di ujung tungkai manekin */}
-        {sepatu && (
-          <svg
-            viewBox="0 0 220 440"
-            fill="none"
-            aria-hidden="true"
-            style={{ transform: "translateZ(20px)" }}
-            className={`pointer-events-none absolute inset-0 h-full w-full ${
-              sepatu.deleted ? "opacity-55" : ""
-            }`}
-          >
-            <title>{`${sepatu.name} (${sepatu.colorName})`}</title>
-            {/* Sepatu kiri */}
-            <path
-              d="M78 374 L103 374 L105 396 C105 402 68 404 68 396 C68 388 75 384 78 374 Z"
-              fill={sepatu.colorHex}
-              stroke="var(--ivory)"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M68 397 Q86 402 105 397"
-              stroke="var(--ivory)"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Sepatu kanan */}
-            <path
-              d="M117 374 L142 374 C145 384 152 388 152 396 C152 404 115 402 115 396 Z"
-              fill={sepatu.colorHex}
-              stroke="var(--ivory)"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M115 397 Q134 402 152 397"
-              stroke="var(--ivory)"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
-        )}
-
-        {/* Lapisan 4 (translateZ 24px): Hijab membungkus kepala dan menyampir ke bahu */}
-        {hijab && (
-          <svg
-            viewBox="0 0 220 440"
-            fill="none"
-            aria-hidden="true"
-            style={{ transform: "translateZ(24px)" }}
-            className={`pointer-events-none absolute inset-0 h-full w-full ${
-              hijab.deleted ? "opacity-55" : ""
-            }`}
-          >
-            <defs>
-              <linearGradient id={`${uid}-hijab-shade`} x1="0%" y1="0%" x2="100%" y2="25%">
-                <stop offset="0%" stopColor="rgba(255,255,255,0.25)" />
-                <stop offset="55%" stopColor="rgba(255,255,255,0)" />
-                <stop offset="100%" stopColor="rgba(0,0,0,0.22)" />
-              </linearGradient>
-            </defs>
-            <title>{`${hijab.name} (${hijab.colorName})`}</title>
-            {/* Kain hijab menyampir di atas kerah & bahu */}
-            <path
-              d="M110 12 C84 12 74 34 73 62 C72 82 66 94 64 104 C82 118 104 122 126 116 C142 112 152 104 154 94 C148 80 147 64 147 56 C146 32 136 12 110 12 Z"
-              fill={hijab.colorHex}
-              stroke="var(--ivory)"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M110 12 C84 12 74 34 73 62 C72 82 66 94 64 104 C82 118 104 122 126 116 C142 112 152 104 154 94 C148 80 147 64 147 56 C146 32 136 12 110 12 Z"
-              fill={`url(#${uid}-hijab-shade)`}
-            />
-            {/* Bukaan wajah manekin di dalam hijab */}
-            <ellipse
-              cx="110"
-              cy="46"
-              rx="17.5"
-              ry="22"
-              fill={`url(#${uid}-body)`}
-              stroke="rgba(248, 241, 227, 0.7)"
-              strokeWidth="1.4"
-            />
-            {/* Lipatan pashmina lembut di leher dan dada atas */}
-            <path
-              d="M84 72 Q110 86 136 70 M76 92 Q112 108 144 88"
-              stroke="rgba(248, 241, 227, 0.5)"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-            />
-          </svg>
-        )}
-
-        {/* Lapisan 5 (translateZ 28px): Aksesoris pada titik anatomi (leher, pergelangan, jari, dada) */}
-        {accessorySlots.length > 0 && (
-          <svg
-            viewBox="0 0 220 440"
-            fill="none"
-            aria-hidden="true"
-            style={{ transform: "translateZ(28px)" }}
-            className="pointer-events-none absolute inset-0 h-full w-full"
-          >
-            {accessorySlots.map(({ item, slot }) => {
-              if (slot === "kalung") {
-                return (
-                  <g key={item.id} opacity={item.deleted ? 0.55 : 1}>
-                    <title>{`${item.name} (${item.colorName})`}</title>
-                    <path
-                      d="M93 86 Q110 112 127 86"
-                      stroke="var(--ivory)"
-                      strokeWidth="3.6"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M93 86 Q110 112 127 86"
-                      stroke={item.colorHex}
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                    <circle
-                      cx="110"
-                      cy="104"
-                      r="4.5"
-                      fill={item.colorHex}
-                      stroke="var(--ivory)"
-                      strokeWidth="1.4"
-                    />
-                  </g>
-                );
-              }
-              if (slot === "jam") {
-                return (
-                  <g key={item.id} opacity={item.deleted ? 0.55 : 1}>
-                    <title>{`${item.name} (${item.colorName})`}</title>
-                    <rect
-                      x="33"
-                      y="186"
-                      width="15"
-                      height="8"
-                      rx="3"
-                      fill={item.colorHex}
-                      stroke="var(--ivory)"
-                      strokeWidth="1.3"
-                    />
-                    <circle
-                      cx="40.5"
-                      cy="190"
-                      r="5.5"
-                      fill="var(--ivory)"
-                      stroke={item.colorHex}
-                      strokeWidth="2.2"
-                    />
-                  </g>
-                );
-              }
-              if (slot === "cincin") {
-                return (
-                  <g key={item.id} opacity={item.deleted ? 0.55 : 1}>
-                    <title>{`${item.name} (${item.colorName})`}</title>
-                    <circle
-                      cx="180"
-                      cy="205"
-                      r="4.5"
-                      fill={item.colorHex}
-                      stroke="var(--ivory)"
-                      strokeWidth="1.5"
-                    />
-                  </g>
-                );
-              }
-              return (
-                <g key={item.id} opacity={item.deleted ? 0.55 : 1}>
-                  <title>{`${item.name} (${item.colorName})`}</title>
-                  <circle
-                    cx="132"
-                    cy="122"
-                    r="6"
-                    fill={item.colorHex}
-                    stroke="var(--ivory)"
-                    strokeWidth="1.6"
-                  />
-                </g>
-              );
-            })}
-          </svg>
-        )}
-
-        {/* Lapisan 6 (translateZ 34px): Gelembung foto asli melayang di samping zona tubuh (jika item berfoto) */}
-        {!compact &&
-          photoItems.map((item) => {
-            const pos = PHOTO_BADGE_POS[item.category];
-            return (
-              <div
-                key={`photo-${item.id}`}
-                title={`${item.name} (${item.colorName})`}
-                style={{
-                  left: `${pos.x}%`,
-                  top: `${pos.y}%`,
-                  transform: "translate(-50%, -50%) translateZ(34px)",
-                }}
-                className={`pointer-events-none absolute h-12 w-12 overflow-hidden rounded-2xl border-2 border-ivory shadow-lg ${
-                  item.deleted ? "opacity-55" : ""
-                }`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.photo} alt={item.name} className="h-full w-full object-cover" />
-              </div>
-            );
-          })}
-
-        {/* Lapisan pantulan cahaya kaca dinamis saat manekin diputar */}
-        {interactive && (
-          <div
-            aria-hidden="true"
-            style={{
-              background: `radial-gradient(circle at ${sheenX.toFixed(1)}% ${sheenY.toFixed(1)}%, rgba(248, 241, 227, 0.24), transparent 62%)`,
-              transform: "translateZ(38px)",
-            }}
-            className="pointer-events-none absolute inset-0"
-          />
-        )}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute left-1/2 top-[24%] h-[42%] w-[78%] -translate-x-1/2 rounded-full bg-olive/45 blur-2xl" />
+        <div className="absolute left-1/2 top-[56%] h-[38%] w-[74%] -translate-x-1/2 rounded-full bg-batter/55 blur-2xl" />
       </div>
 
-      {/* Petunjuk putar & tombol kembalikan posisi pada papan penuh */}
-      {interactive && (
+      {compact ? (
+        compactImg && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={compactImg}
+            alt={copy.ideas.boardLabel}
+            className="relative z-10 h-full w-full object-contain"
+          />
+        )
+      ) : (
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={copy.ideas.boardLabel}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          className={`relative z-10 block h-full w-full ${
+            loading ? "opacity-30" : "cursor-grab touch-none active:cursor-grabbing"
+          }`}
+        />
+      )}
+
+      {!compact && !loading && (
         <>
-          {isTilted && (
+          {isTurned && (
             <button
               type="button"
-              onClick={resetAngle}
+              onClick={resetFront}
               aria-label={copy.ideas.boardResetAngle}
               title={copy.ideas.boardResetAngle}
               className="absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-ivory/40 bg-cocoa/70 text-ivory backdrop-blur-sm hover:bg-cocoa on-dark"
@@ -631,7 +845,7 @@ export default function OutfitBoard({
           )}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex items-center justify-center gap-1.5 rounded-full bg-cocoa/55 px-2.5 py-1 text-[11px] font-medium text-ivory backdrop-blur-sm"
+            className="pointer-events-none absolute inset-x-3 bottom-2 z-20 flex items-center justify-center gap-1.5 rounded-full bg-cocoa/55 px-2.5 py-1 text-[11px] font-medium text-ivory backdrop-blur-sm"
           >
             <Rotate3d size={13} strokeWidth={1.75} />
             <span>{copy.ideas.boardRotateHint}</span>
