@@ -84,6 +84,7 @@ export interface GeneratedOutfit {
 }
 
 export type OutfitErrorCode =
+  | "UNAUTHORIZED"
   | "BAD_REQUEST"
   | "WARDROBE_TOO_SMALL"
   | "AI_UNAVAILABLE"

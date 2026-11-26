@@ -1,12 +1,13 @@
-// Satu-satunya kode server di AVÉRA (prd.md bagian 8).
-// Tugasnya: memvalidasi daftar pakaian dari browser, meminta Gemini memilih satu kombinasi outfit,
-// lalu memastikan setiap item yang dipilih benar-benar ada di lemari pengguna.
+// Satu-satunya kode server di AVÉRA (prd.md bagian 8 & prd-backend.md bagian B3 & 5).
+// Urutan wajib: sesi login (401) -> jatah harian ai_requests_today() (429, tanpa memanggil Gemini)
+// -> validasi input -> panggil Gemini -> verifikasi itemId -> catat ke ai_requests -> kirim hasil.
 
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import colors from "@/data/colors.json";
 import { copy } from "@/lib/copy";
-import { MAX_ITEMS } from "@/lib/limits";
+import { AI_DAILY_LIMIT, MAX_ITEMS } from "@/lib/limits";
+import { createClient } from "@/lib/supabase/server";
 import { ACCESSORY_TYPES, CATEGORIES, ZODIAC_IDS } from "@/lib/types";
 import type {
   Category,
@@ -281,7 +282,24 @@ async function requestGeminiOutfit(
 export async function POST(
   request: Request,
 ): Promise<NextResponse<OutfitSuccessResponse | OutfitErrorResponse>> {
-  // 1. Cek ukuran body dan parse JSON
+  // 1. Periksa sesi login dari cookie Supabase (401 UNAUTHORIZED jika belum masuk).
+  const supabase = await createClient();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) {
+    return errorJson("UNAUTHORIZED", copy.apiErrors.unauthorized, 401);
+  }
+
+  // 2. Periksa jatah harian lewat fungsi database ai_requests_today() (zona WIB).
+  // Jika sudah mencapai batas, tolak dengan 429 TANPA memanggil Gemini.
+  const { data: usedToday, error: quotaError } = await supabase.rpc("ai_requests_today");
+  if (quotaError || typeof usedToday !== "number") {
+    return errorJson("AI_UNAVAILABLE", copy.apiErrors.aiUnavailable, 503);
+  }
+  if (usedToday >= AI_DAILY_LIMIT) {
+    return errorJson("RATE_LIMITED", copy.apiErrors.rateLimited(AI_DAILY_LIMIT), 429);
+  }
+
+  // 3. Validasi ukuran body, format JSON, dan kelengkapan pakaian.
   let rawText: string;
   try {
     rawText = await request.text();
@@ -304,14 +322,13 @@ export async function POST(
     return errorJson("BAD_REQUEST", copy.apiErrors.badRequest, 400);
   }
 
-  // 2. Pastikan lemari punya minimal 1 atasan dan 1 bawahan
   const hasTop = body.wardrobe.some((i) => i.category === "atasan");
   const hasBottom = body.wardrobe.some((i) => i.category === "bawahan");
   if (!hasTop || !hasBottom) {
     return errorJson("WARDROBE_TOO_SMALL", copy.apiErrors.wardrobeTooSmall, 400);
   }
 
-  // 3. Pastikan kunci API tersedia di server
+  // 4. Pastikan kunci API tersedia di server lalu panggil Gemini.
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   if (!apiKey) {
@@ -320,27 +337,43 @@ export async function POST(
 
   const ai = new GoogleGenAI({ apiKey });
 
-  // 4. Panggil Gemini; jika hasil pertama tidak lolos verifikasi ID/komposisi, coba ulang sekali (prd.md 8.2.4)
+  let validOutfit: GeneratedOutfit;
   try {
+    // 5. Verifikasi itemId & aturan komposisi; jika gagal, coba ulang sekali.
     const firstRaw = await requestGeminiOutfit(ai, model, buildPrompt(body));
     const firstCheck = validateOutfitOutput(firstRaw, body.wardrobe);
     if (firstCheck.ok) {
-      return NextResponse.json({ outfit: firstCheck.outfit });
+      validOutfit = firstCheck.outfit;
+    } else {
+      const secondRaw = await requestGeminiOutfit(ai, model, buildPrompt(body, firstCheck.issue));
+      const secondCheck = validateOutfitOutput(secondRaw, body.wardrobe);
+      if (!secondCheck.ok) {
+        return errorJson("AI_INVALID_OUTPUT", copy.apiErrors.aiInvalidOutput, 502);
+      }
+      validOutfit = secondCheck.outfit;
     }
-
-    const secondRaw = await requestGeminiOutfit(ai, model, buildPrompt(body, firstCheck.issue));
-    const secondCheck = validateOutfitOutput(secondRaw, body.wardrobe);
-    if (secondCheck.ok) {
-      return NextResponse.json({ outfit: secondCheck.outfit });
-    }
-
-    return errorJson("AI_INVALID_OUTPUT", copy.apiErrors.aiInvalidOutput, 502);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
-    if (msg.includes("429") || msg.toLowerCase().includes("quota") || msg.toLowerCase().includes("rate")) {
-      return errorJson("RATE_LIMITED", copy.apiErrors.rateLimited, 429);
+    if (
+      msg.includes("429") ||
+      msg.toLowerCase().includes("quota") ||
+      msg.toLowerCase().includes("rate")
+    ) {
+      return errorJson("RATE_LIMITED", copy.apiErrors.aiUnavailable, 429);
     }
     return errorJson("AI_UNAVAILABLE", copy.apiErrors.aiUnavailable, 503);
   }
-}
 
+  // 6. Catat pemakaian ke tabel ai_requests (hanya karena hasil sukses dan lolos validasi).
+  const { error: insertError } = await supabase.from("ai_requests").insert({
+    mode: body.mode,
+    zodiac: body.profile.zodiac ?? null,
+    undertone: body.profile.undertone ?? null,
+  });
+  if (insertError) {
+    return errorJson("AI_UNAVAILABLE", copy.apiErrors.aiUnavailable, 503);
+  }
+
+  // 7. Kirim hasil outfit ke klien.
+  return NextResponse.json({ outfit: validOutfit });
+}

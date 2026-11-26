@@ -209,11 +209,13 @@ export const copy = {
   },
 
   apiErrors: {
+    unauthorized: "Silakan masuk ke akunmu terlebih dahulu.",
     badRequest: "Permintaan tidak lengkap atau formatnya tidak sesuai.",
     wardrobeTooSmall: "Tambahkan setidaknya satu atasan dan satu bawahan agar AVÉRA bisa memadukan.",
     aiUnavailable: "Layanan AI sedang tidak tersedia. Coba lagi sebentar lagi.",
     aiInvalidOutput: "Hasil padu padan belum sesuai dengan isi lemarimu. Silakan coba lagi.",
-    rateLimited: "Batas permintaan tercapai. Coba lagi sebentar lagi.",
+    rateLimited: (limit: number) =>
+      `Batas ${limit} ide outfit hari ini sudah tercapai. Coba lagi besok.`,
   },
 
   errors: {

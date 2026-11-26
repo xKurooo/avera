@@ -149,6 +149,10 @@ export default function OutfitIdeas({
 
       const data = (await response.json()) as OutfitSuccessResponse | OutfitErrorResponse;
       if (!response.ok || !("outfit" in data)) {
+        if (response.status === 429) {
+          // Segarkan angka jatah dari server (misalnya kuota habis karena dipakai di perangkat lain).
+          onOutfitGenerated();
+        }
         const message =
           "error" in data && data.error?.message ? data.error.message : copy.ideas.aiFailed;
         setErrorMessage(message);

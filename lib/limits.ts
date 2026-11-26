@@ -3,3 +3,4 @@
 
 export const MAX_ITEMS = 40;
 export const AI_DAILY_LIMIT = 10;
+
