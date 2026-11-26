@@ -7,7 +7,7 @@ export const copy = {
   brand: "AVÉRA",
   tagline: "Padu padan dari lemarimu.",
   intro: "Catat isi lemarimu, dapatkan ide outfit hari ini yang cocok dengan gayamu.",
-  privacy: "Datamu tersimpan di browser ini saja.",
+  privacy: "Datamu tersimpan di akunmu dan bisa dibuka dari perangkat lain.",
   disclaimer:
     "Zodiak dan undertone dipakai sebagai panduan gaya yang bersifat hiburan, bukan klaim ilmiah.",
   metaDescription: "AVÉRA: padu padan outfit harian dari isi lemarimu.",
@@ -175,7 +175,7 @@ export const copy = {
     title: "Ide",
     titleItalic: "outfit hari ini",
     modeLabel: "Pilih mode ide outfit",
-    quotaStatus: (used: number, max: number) => `Sisa kuota hari ini: ${Math.max(0, max - used)} dari ${max}`,
+    quotaStatus: (used: number, max: number) => `Sisa ${Math.max(0, max - used)} dari ${max} ide outfit hari ini.`,
     initialTitle: "Siap memadukan isi lemarimu.",
     initialBody: "Tekan tombol di bawah untuk menyusun satu ide outfit dari pakaian yang sudah kamu punya.",
     missingProfileTitle: "Isi profil gayamu terlebih dahulu.",
@@ -217,12 +217,10 @@ export const copy = {
   },
 
   errors: {
-    storageFull:
-      "Penyimpanan browser penuh. Coba hapus beberapa foto atau item, lalu simpan lagi.",
-    storageUnavailable:
-      "Browser ini tidak mengizinkan penyimpanan data. Perubahan tidak akan tersimpan.",
+    loadDataFailed: "Data belum bisa dimuat. Coba lagi.",
+    saveFailed: "Perubahan belum bisa disimpan. Periksa koneksimu lalu coba lagi.",
+    networkFailed: "Tidak bisa terhubung. Periksa koneksimu lalu coba lagi.",
     photoFailed: "Foto gagal diproses. Coba foto lain atau simpan tanpa foto.",
     photoNotImage: "Berkas yang dipilih bukan gambar.",
-    loadFailed: "Sebagian data lama tidak bisa dibaca, jadi dilewati.",
   },
 };

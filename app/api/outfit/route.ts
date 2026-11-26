@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import colors from "@/data/colors.json";
 import { copy } from "@/lib/copy";
-import { MAX_ITEMS } from "@/lib/storage";
+import { MAX_ITEMS } from "@/lib/limits";
 import { ACCESSORY_TYPES, CATEGORIES, ZODIAC_IDS } from "@/lib/types";
 import type {
   Category,

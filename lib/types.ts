@@ -1,5 +1,5 @@
-// Tipe data AVÉRA, mengikuti prd.md bagian 7.
-// Semua data ini disimpan di browser (localStorage), bukan di server.
+// Tipe data AVÉRA, mengikuti prd.md bagian 7 dan prd-backend.md bagian 4.
+// Seluruh data pengguna disimpan di database Supabase per akun (dilindungi RLS).
 
 export type Category = "atasan" | "bawahan" | "hijab" | "sepatu" | "aksesoris";
 export type AccessoryType = "jam" | "cincin" | "kalung" | "lainnya";
@@ -14,12 +14,15 @@ export interface WardrobeItem {
   name: string;
   category: Category;
   accessoryType?: AccessoryType;
-  colorName: string; // dari basicColors, contoh: "Biru"
-  colorHex: string; // diambil dari colors.json
+  colorName: string; // contoh: "Hijau Sage"
+  colorHex: string; // contoh: "#8FA37E"
   note?: string; // contoh: "kemeja oversize"
   photo?: string; // data URL hasil kompres (opsional)
-  createdAt: number;
+  createdAt: number; // milidetik epoch (dipetakan dari created_at ISO di database)
 }
+
+// Data masukan saat menambah/mengubah item lemari (id dan createdAt diatur database).
+export type WardrobeItemDraft = Omit<WardrobeItem, "id" | "createdAt">;
 
 export interface StyleProfile {
   zodiac?: ZodiacId;
@@ -96,12 +99,6 @@ export interface OutfitErrorResponse {
 
 export interface OutfitSuccessResponse {
   outfit: GeneratedOutfit;
-}
-
-// Penghitung kuota harian di browser (maksimal 10 permintaan per hari).
-export interface DailyQuota {
-  date: string; // YYYY-MM-DD waktu lokal
-  count: number;
 }
 
 // Daftar kategori dan sub-jenis, dipakai untuk filter dan form.

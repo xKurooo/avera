@@ -1,10 +1,19 @@
 "use client";
 
-// Halaman tunggal AVÉRA: pengantar, navigasi lima tab, dan isi tab yang aktif.
-// Data lemari, profil, dan outfit tersimpan dikelola di sini agar semua tab memakai data yang sama.
+// Halaman tunggal AVÉRA: gerbang login, pengantar, navigasi lima tab, dan isi tab yang aktif.
+// Seluruh data pengguna dibaca dan ditulis ke database Supabase lewat lib/db.ts (tanpa localStorage).
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Bookmark, LoaderCircle, Palette, Shirt, Sparkles, UserRound } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bookmark,
+  LoaderCircle,
+  Palette,
+  RefreshCw,
+  Shirt,
+  Sparkles,
+  UserRound,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import AccountBar from "@/components/AccountBar";
 import AuthForm from "@/components/AuthForm";
@@ -14,19 +23,22 @@ import ProfileForm from "@/components/ProfileForm";
 import OutfitIdeas from "@/components/OutfitIdeas";
 import ColorPalette from "@/components/ColorPalette";
 import SavedOutfits from "@/components/SavedOutfits";
-import { buildSampleWardrobe } from "@/data/sampleWardrobe";
+import { buildSampleWardrobeDrafts } from "@/data/sampleWardrobe";
 import { copy } from "@/lib/copy";
+import {
+  createSavedOutfit,
+  createWardrobeBatch,
+  createWardrobeItem,
+  fetchAiRequestsToday,
+  fetchUserData,
+  removeSavedOutfit,
+  removeWardrobeItem,
+  saveUserProfile,
+  updateWardrobeItem,
+} from "@/lib/db";
+import type { DbFailureReason } from "@/lib/db";
 import { resolveMode } from "@/lib/palette";
 import { createClient } from "@/lib/supabase/client";
-import {
-  loadOutfits,
-  loadProfile,
-  loadWardrobe,
-  newId,
-  saveOutfits,
-  saveProfile,
-  saveWardrobe,
-} from "@/lib/storage";
 import type {
   GeneratedOutfit,
   Mode,
@@ -34,6 +46,7 @@ import type {
   StyleProfile,
   TabId,
   WardrobeItem,
+  WardrobeItemDraft,
 } from "@/lib/types";
 
 const TABS: { id: TabId; icon: LucideIcon }[] = [
@@ -68,7 +81,10 @@ export default function Home() {
   if (session.status === "checking") {
     return (
       <main className="flex min-h-dvh items-center justify-center px-4">
-        <p role="status" className="glass-2 flex items-center gap-3 rounded-full px-6 py-4 font-medium">
+        <p
+          role="status"
+          className="glass-2 flex items-center gap-3 rounded-full px-6 py-4 font-medium"
+        >
           <LoaderCircle size={20} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
           {copy.auth.checkingSession}
         </p>
@@ -79,31 +95,47 @@ export default function Home() {
   if (session.status === "signedOut") return <AuthForm />;
 
   // key memastikan seluruh isi aplikasi dimulai ulang bila akun berganti.
-  return <AppShell key={session.userId} email={session.email} />;
+  return <AppShell key={session.userId} userId={session.userId} email={session.email} />;
 }
 
-function AppShell({ email }: { email: string }) {
+function messageForDbReason(reason: DbFailureReason): string {
+  if (reason === "limit") return copy.wardrobe.full;
+  if (reason === "network") return copy.errors.networkFailed;
+  return copy.errors.saveFailed;
+}
+
+function AppShell({ userId, email }: { userId: string; email: string }) {
   const [activeTab, setActiveTab] = useState<TabId>("lemari");
   const [items, setItems] = useState<WardrobeItem[]>([]);
   const [profile, setProfile] = useState<StyleProfile>({});
   const [outfits, setOutfits] = useState<SavedOutfit[]>([]);
+  const [usedToday, setUsedToday] = useState<number>(0);
   const [preferredMode, setPreferredMode] = useState<Mode | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [formTarget, setFormTarget] = useState<FormTarget>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Membaca lemari, profil, dan outfit tersimpan dari browser setelah halaman tampil.
-  useEffect(() => {
-    const { items: saved, skipped } = loadWardrobe();
-    const savedProfile = loadProfile();
-    const savedOutfits = loadOutfits();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data browser baru bisa dibaca setelah halaman tampil
-    setItems(saved);
-    setProfile(savedProfile);
-    setOutfits(savedOutfits);
+  const loadAll = useCallback(async () => {
+    setLoaded(false);
+    setLoadError(false);
+    const result = await fetchUserData(userId);
+    if (!result.ok) {
+      setLoadError(true);
+      setLoaded(true);
+      return;
+    }
+    setProfile(result.data.profile);
+    setItems(result.data.items);
+    setOutfits(result.data.outfits);
+    setUsedToday(result.data.aiRequestsToday);
     setLoaded(true);
-    if (skipped) setToast(copy.errors.loadFailed);
-  }, []);
+  }, [userId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- memuat data akun dari database saat komponen tampil
+    void loadAll();
+  }, [loadAll]);
 
   // Pesan singkat hilang sendiri setelah 3 detik (design.md bagian 7).
   useEffect(() => {
@@ -112,30 +144,80 @@ function AppShell({ email }: { email: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Menyimpan lemari baru. Jika gagal, data lama tetap dipakai agar tidak ada yang rusak.
-  const updateItems = useCallback((next: WardrobeItem[]): boolean => {
-    const result = saveWardrobe(next);
-    if (!result.ok) {
-      setToast(result.reason === "full" ? copy.errors.storageFull : copy.errors.storageUnavailable);
+  // Menyegarkan angka pemakaian AI hari ini dari fungsi database ai_requests_today().
+  const refreshQuota = useCallback(async () => {
+    const res = await fetchAiRequestsToday();
+    if (res.ok) setUsedToday(res.data);
+  }, []);
+
+  // ---------- Aksi Lemari ----------
+
+  const handleAddItem = useCallback(async (draft: WardrobeItemDraft): Promise<boolean> => {
+    const res = await createWardrobeItem(draft);
+    if (!res.ok) {
+      setToast(messageForDbReason(res.reason));
       return false;
     }
-    setItems(next);
+    setItems((prev) => [...prev, res.data]);
+    setToast(copy.wardrobe.added);
     return true;
   }, []);
 
-  // Menyimpan profil gaya baru ke browser.
-  const updateProfile = useCallback((next: StyleProfile) => {
-    const result = saveProfile(next);
-    if (!result.ok) {
-      setToast(result.reason === "full" ? copy.errors.storageFull : copy.errors.storageUnavailable);
-      return;
+  const handleUpdateItem = useCallback(
+    async (id: string, draft: WardrobeItemDraft): Promise<boolean> => {
+      const res = await updateWardrobeItem(id, draft);
+      if (!res.ok) {
+        setToast(messageForDbReason(res.reason));
+        return false;
+      }
+      setItems((prev) => prev.map((i) => (i.id === id ? res.data : i)));
+      setToast(copy.wardrobe.updated);
+      return true;
+    },
+    [],
+  );
+
+  const handleDeleteItem = useCallback(async (id: string): Promise<boolean> => {
+    const res = await removeWardrobeItem(id);
+    if (!res.ok) {
+      setToast(messageForDbReason(res.reason));
+      return false;
     }
-    setProfile(next);
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    setToast(copy.wardrobe.deleted);
+    return true;
   }, []);
 
-  // Menyimpan satu outfit hasil AI beserta snapshot itemnya (agar tetap utuh walau pakaian dihapus).
+  const loadSample = useCallback(async () => {
+    const res = await createWardrobeBatch(buildSampleWardrobeDrafts(), items.length);
+    if (!res.ok) {
+      setToast(messageForDbReason(res.reason));
+      return;
+    }
+    setItems((prev) => [...prev, ...res.data]);
+    setToast(copy.wardrobe.sampleLoaded);
+    setActiveTab("lemari");
+  }, [items.length]);
+
+  // ---------- Aksi Profil ----------
+
+  const handleUpdateProfile = useCallback(
+    async (next: StyleProfile) => {
+      const previous = profile;
+      setProfile(next);
+      const res = await saveUserProfile(userId, next);
+      if (!res.ok) {
+        setProfile(previous);
+        setToast(messageForDbReason(res.reason));
+      }
+    },
+    [profile, userId],
+  );
+
+  // ---------- Aksi Outfit Tersimpan ----------
+
   const handleSaveOutfit = useCallback(
-    (generated: GeneratedOutfit, mode: Mode): boolean => {
+    async (generated: GeneratedOutfit, mode: Mode): Promise<boolean> => {
       const byId = new Map(items.map((w) => [w.id, w]));
       const snapshotItems = generated.itemIds
         .map((id) => byId.get(id))
@@ -153,53 +235,34 @@ function AppShell({ email }: { email: string }) {
 
       if (snapshotItems.length === 0) return false;
 
-      const entry: SavedOutfit = {
-        id: newId(),
-        createdAt: Date.now(),
+      const res = await createSavedOutfit({
         mode,
         profileSnapshot: { ...profile },
         items: snapshotItems,
         reason: generated.reason,
         paletteNote: generated.paletteNote,
-      };
+      });
 
-      const next = [entry, ...outfits];
-      const result = saveOutfits(next);
-      if (!result.ok) {
-        setToast(
-          result.reason === "full" ? copy.errors.storageFull : copy.errors.storageUnavailable,
-        );
+      if (!res.ok) {
+        setToast(messageForDbReason(res.reason));
         return false;
       }
-      setOutfits(next);
+      setOutfits((prev) => [res.data, ...prev]);
       setToast(copy.ideas.outfitSavedToast);
       return true;
     },
-    [items, outfits, profile],
+    [items, profile],
   );
 
-  const handleDeleteOutfit = useCallback(
-    (id: string) => {
-      const next = outfits.filter((o) => o.id !== id);
-      const result = saveOutfits(next);
-      if (!result.ok) {
-        setToast(
-          result.reason === "full" ? copy.errors.storageFull : copy.errors.storageUnavailable,
-        );
-        return;
-      }
-      setOutfits(next);
-      setToast(copy.saved.deletedToast);
-    },
-    [outfits],
-  );
-
-  const loadSample = useCallback(() => {
-    if (updateItems(buildSampleWardrobe())) {
-      setToast(copy.wardrobe.sampleLoaded);
-      setActiveTab("lemari");
+  const handleDeleteOutfit = useCallback(async (id: string) => {
+    const res = await removeSavedOutfit(id);
+    if (!res.ok) {
+      setToast(messageForDbReason(res.reason));
+      return;
     }
-  }, [updateItems]);
+    setOutfits((prev) => prev.filter((o) => o.id !== id));
+    setToast(copy.saved.deletedToast);
+  }, []);
 
   const startWardrobe = () => {
     setActiveTab("lemari");
@@ -207,13 +270,10 @@ function AppShell({ email }: { email: string }) {
   };
 
   const activeMode = resolveMode(preferredMode, profile);
-  const isEmpty = loaded && items.length === 0;
+  const isEmpty = loaded && !loadError && items.length === 0;
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 pb-32 pt-4 sm:px-8 lg:pb-16">
-      {/* Navigasi: kapsul kaca melayang. Di desktop, wordmark AVÉRA, tab, dan kapsul akun berada di dalam satu
-          bar kaca pekat agar saat halaman di-scroll ke bawah, isi konten tidak bertabrakan dengan teks header.
-          Di ponsel, baris atas berisi wordmark dan kapsul akun; tab ada di bawah layar. */}
       <header className="mb-4 lg:sticky lg:top-4 lg:z-30 lg:mb-8">
         <div className="desktop-header-pill flex items-center justify-between gap-2 lg:rounded-full lg:px-3 lg:py-2">
           <p className="font-serif text-3xl leading-none tracking-tight lg:pl-4">{copy.brand}</p>
@@ -254,7 +314,7 @@ function AppShell({ email }: { email: string }) {
         </div>
       </header>
 
-      {/* Pengantar hanya tampil saat lemari masih kosong (design.md bagian 8). */}
+      {/* Pengantar hanya tampil saat lemari masih kosong. */}
       {isEmpty && (
         <section className="glass-2 rise-in mb-6 rounded-[28px] p-6 sm:p-8">
           <h1 className="font-serif text-[44px] leading-none sm:text-[64px]">{copy.brand}</h1>
@@ -265,7 +325,7 @@ function AppShell({ email }: { email: string }) {
               {copy.buttons.startWardrobe}
               <ArrowUpRight size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
-            <button type="button" className="btn-secondary" onClick={loadSample}>
+            <button type="button" className="btn-secondary" onClick={() => void loadSample()}>
               {copy.buttons.useSample}
             </button>
           </div>
@@ -273,40 +333,49 @@ function AppShell({ email }: { email: string }) {
         </section>
       )}
 
-      <main id="tab-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} key={activeTab} className="fade-in">
+      {/* Jika terjadi galat saat memuat awal dan pengguna sedang di luar tab Lemari, tampilkan kartu Coba lagi. */}
+      {loaded && loadError && activeTab !== "lemari" && (
+        <section role="alert" className="glass-2 mb-6 rounded-[28px] p-6">
+          <p className="font-medium text-danger">{copy.errors.loadDataFailed}</p>
+          <button type="button" className="btn-primary mt-4" onClick={() => void loadAll()}>
+            <RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />
+            {copy.buttons.retry}
+          </button>
+        </section>
+      )}
+
+      <main
+        id="tab-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${activeTab}`}
+        key={activeTab}
+        className="fade-in"
+      >
         {activeTab === "lemari" && (
           <Wardrobe
             items={items}
             loaded={loaded}
-            onChange={updateItems}
+            loadError={loadError}
+            onRetryLoad={() => void loadAll()}
+            onAdd={handleAddItem}
+            onUpdate={handleUpdateItem}
+            onDelete={handleDeleteItem}
             onUseSample={loadSample}
             onNotify={setToast}
             formTarget={formTarget}
             onFormTargetChange={setFormTarget}
           />
         )}
-        {activeTab === "profil" && (
+        {activeTab === "profil" && !loadError && (
           <ProfileForm
             profile={profile}
             mode={activeMode}
-            onChangeProfile={updateProfile}
+            onChangeProfile={(next) => void handleUpdateProfile(next)}
             onChangeMode={setPreferredMode}
             onOpenPalette={() => setActiveTab("palet")}
           />
         )}
-        {activeTab === "ide" && (
-          <OutfitIdeas
-            items={items}
-            profile={profile}
-            mode={activeMode}
-            onChangeMode={setPreferredMode}
-            onSaveOutfit={handleSaveOutfit}
-            onOpenWardrobe={() => setActiveTab("lemari")}
-            onOpenProfile={() => setActiveTab("profil")}
-            onOpenPalette={() => setActiveTab("palet")}
-          />
-        )}
-        {activeTab === "palet" && (
+        {activeTab === "palet" && !loadError && (
           <ColorPalette
             profile={profile}
             mode={activeMode}
@@ -315,7 +384,21 @@ function AppShell({ email }: { email: string }) {
             onOpenProfile={() => setActiveTab("profil")}
           />
         )}
-        {activeTab === "tersimpan" && (
+        {activeTab === "ide" && !loadError && (
+          <OutfitIdeas
+            items={items}
+            profile={profile}
+            mode={activeMode}
+            usedToday={usedToday}
+            onOutfitGenerated={() => void refreshQuota()}
+            onChangeMode={setPreferredMode}
+            onSaveOutfit={handleSaveOutfit}
+            onOpenWardrobe={() => setActiveTab("lemari")}
+            onOpenProfile={() => setActiveTab("profil")}
+            onOpenPalette={() => setActiveTab("palet")}
+          />
+        )}
+        {activeTab === "tersimpan" && !loadError && (
           <SavedOutfits
             outfits={outfits}
             items={items}
@@ -326,7 +409,10 @@ function AppShell({ email }: { email: string }) {
       </main>
 
       {/* Pesan singkat (toast) di atas navigasi. */}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-8">
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-8"
+      >
         {toast && (
           <p className="glass-dark rise-in rounded-full px-5 py-3 text-center text-sm font-medium">
             {toast}

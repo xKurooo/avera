@@ -1,18 +1,36 @@
 "use client";
 
 // Tab Lemari: melihat, menambah, mengubah, dan menghapus pakaian.
-// Data disimpan oleh halaman utama lewat lib/storage.ts; komponen ini hanya mengatur tampilan.
+// Semua akses database dijalankan oleh halaman utama lewat lib/db.ts; komponen ini hanya mengatur tampilan.
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, RefObject } from "react";
-import { Check, Columns2, Droplet, Ellipsis, Footprints, Gem, ImagePlus, Info, Pencil, Plus, Shirt, Trash, Watch, X } from "lucide-react";
+import {
+  Check,
+  Columns2,
+  Droplet,
+  Ellipsis,
+  Footprints,
+  Gem,
+  ImagePlus,
+  Info,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Shirt,
+  Trash,
+  Watch,
+  X,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import colors from "@/data/colors.json";
 import { copy } from "@/lib/copy";
+import { compressPhoto } from "@/lib/image";
+import { MAX_ITEMS } from "@/lib/limits";
 import { isLightColor, nearestColorName } from "@/lib/palette";
-import { MAX_ITEMS, compressPhoto, newId } from "@/lib/storage";
 import { ACCESSORY_TYPES, CATEGORIES } from "@/lib/types";
-import type { AccessoryType, Category, WardrobeItem } from "@/lib/types";
+import type { AccessoryType, Category, WardrobeItem, WardrobeItemDraft } from "@/lib/types";
 
 // "new" = form tambah, sebuah item = form ubah, null = form tertutup.
 export type FormTarget = WardrobeItem | "new" | null;
@@ -20,8 +38,12 @@ export type FormTarget = WardrobeItem | "new" | null;
 interface WardrobeProps {
   items: WardrobeItem[];
   loaded: boolean;
-  onChange: (next: WardrobeItem[]) => boolean;
-  onUseSample: () => void;
+  loadError: boolean;
+  onRetryLoad: () => void;
+  onAdd: (draft: WardrobeItemDraft) => Promise<boolean>;
+  onUpdate: (id: string, draft: WardrobeItemDraft) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
+  onUseSample: () => Promise<void>;
   onNotify: (message: string) => void;
   formTarget: FormTarget;
   onFormTargetChange: (target: FormTarget) => void;
@@ -38,7 +60,13 @@ const CATEGORY_ICONS: Record<Category, LucideIcon> = {
 };
 
 // Ikon untuk satu item; jam memakai ikon jam tangan agar lebih mudah dikenali.
-function ItemIcon({ item, className }: { item: Pick<WardrobeItem, "category" | "accessoryType">; className: string }) {
+function ItemIcon({
+  item,
+  className,
+}: {
+  item: Pick<WardrobeItem, "category" | "accessoryType">;
+  className: string;
+}) {
   const props = { size: 44, strokeWidth: 1.5, className, "aria-hidden": true } as const;
   if (item.category === "aksesoris" && item.accessoryType === "jam") return <Watch {...props} />;
   switch (item.category) {
@@ -58,7 +86,11 @@ function ItemIcon({ item, className }: { item: Pick<WardrobeItem, "category" | "
 export default function Wardrobe({
   items,
   loaded,
-  onChange,
+  loadError,
+  onRetryLoad,
+  onAdd,
+  onUpdate,
+  onDelete,
   onUseSample,
   onNotify,
   formTarget,
@@ -67,12 +99,16 @@ export default function Wardrobe({
   const [filter, setFilter] = useState<Filter>("semua");
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<WardrobeItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(false);
 
   const isFull = items.length >= MAX_ITEMS;
 
   // Urutkan sesuai urutan kategori agar lemari terlihat rapi.
   const sorted = [...items].sort(
-    (a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || a.createdAt - b.createdAt,
+    (a, b) =>
+      CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) ||
+      a.createdAt - b.createdAt,
   );
   const visible = filter === "semua" ? sorted : sorted.filter((i) => i.category === filter);
   const countOf = (c: Category) => items.filter((i) => i.category === c).length;
@@ -85,25 +121,40 @@ export default function Wardrobe({
     onFormTargetChange("new");
   };
 
-  const handleSave = (item: WardrobeItem): boolean => {
-    const exists = items.some((i) => i.id === item.id);
-    if (!exists && items.length >= MAX_ITEMS) {
+  const handleSave = async (draft: WardrobeItemDraft, existingId?: string): Promise<boolean> => {
+    if (!existingId && items.length >= MAX_ITEMS) {
       onNotify(copy.wardrobe.full);
       return false;
     }
-    const next = exists ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item];
-    const ok = onChange(next);
+    const ok = existingId ? await onUpdate(existingId, draft) : await onAdd(draft);
     if (ok) {
-      onNotify(exists ? copy.wardrobe.updated : copy.wardrobe.added);
       onFormTargetChange(null);
     }
     return ok;
   };
 
-  const confirmDelete = () => {
-    if (!toDelete) return;
-    if (onChange(items.filter((i) => i.id !== toDelete.id))) onNotify(copy.wardrobe.deleted);
-    setToDelete(null);
+  const confirmDelete = async () => {
+    if (!toDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(toDelete.id);
+      setToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleUseSample = async () => {
+    if (loadingSample || isFull) {
+      if (isFull) onNotify(copy.wardrobe.full);
+      return;
+    }
+    setLoadingSample(true);
+    try {
+      await onUseSample();
+    } finally {
+      setLoadingSample(false);
+    }
   };
 
   return (
@@ -116,7 +167,7 @@ export default function Wardrobe({
               {copy.wardrobe.title} <em>{copy.wardrobe.titleItalic}</em>
             </h1>
           </div>
-          {loaded && (
+          {loaded && !loadError && (
             <p className="label-caps pb-2" aria-live="polite">
               {copy.wardrobe.count(items.length, MAX_ITEMS)}
             </p>
@@ -130,17 +181,28 @@ export default function Wardrobe({
           </p>
         )}
 
-        {loaded && items.length > 0 && (
+        {loaded && !loadError && items.length > 0 && (
           <div
             role="group"
             aria-label={copy.wardrobe.filterLabel}
             className="no-scrollbar -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1"
           >
-            <button type="button" className="chip" aria-pressed={filter === "semua"} onClick={() => setFilter("semua")}>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={filter === "semua"}
+              onClick={() => setFilter("semua")}
+            >
               {copy.wardrobe.filterAll} <span className="tabular-nums opacity-80">{items.length}</span>
             </button>
             {CATEGORIES.map((c) => (
-              <button key={c} type="button" className="chip" aria-pressed={filter === c} onClick={() => setFilter(c)}>
+              <button
+                key={c}
+                type="button"
+                className="chip"
+                aria-pressed={filter === c}
+                onClick={() => setFilter(c)}
+              >
                 {copy.categories[c]} <span className="tabular-nums opacity-80">{countOf(c)}</span>
               </button>
             ))}
@@ -149,10 +211,26 @@ export default function Wardrobe({
       </div>
 
       {/* Keadaan memuat. */}
-      {!loaded && <p className="glass-2 mt-6 rounded-[28px] p-6">{copy.wardrobe.loading}</p>}
+      {!loaded && (
+        <div className="glass-2 mt-6 flex items-center gap-3 rounded-[28px] p-6">
+          <LoaderCircle size={20} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+          <p>{copy.wardrobe.loading}</p>
+        </div>
+      )}
+
+      {/* Keadaan galat memuat data dengan tombol Coba lagi. */}
+      {loaded && loadError && (
+        <div role="alert" className="glass-2 mt-6 rounded-[28px] p-6">
+          <p className="font-medium text-danger">{copy.errors.loadDataFailed}</p>
+          <button type="button" className="btn-primary mt-4" onClick={onRetryLoad}>
+            <RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />
+            {copy.buttons.retry}
+          </button>
+        </div>
+      )}
 
       {/* Keadaan kosong. */}
-      {loaded && items.length === 0 && (
+      {loaded && !loadError && items.length === 0 && (
         <div className="glass-2 mt-6 flex flex-col items-center rounded-[28px] p-8 text-center">
           <HangerIllustration />
           <p className="mt-4 font-serif text-2xl">{copy.wardrobe.emptyTitle}</p>
@@ -162,7 +240,15 @@ export default function Wardrobe({
               <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
               {copy.buttons.addItem}
             </button>
-            <button type="button" className="btn-secondary" onClick={onUseSample}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={loadingSample}
+              onClick={handleUseSample}
+            >
+              {loadingSample && (
+                <LoaderCircle size={16} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+              )}
               {copy.buttons.useSample}
             </button>
           </div>
@@ -170,7 +256,7 @@ export default function Wardrobe({
       )}
 
       {/* Grid item. Kartu pertama selalu kartu "Tambah". */}
-      {loaded && items.length > 0 && (
+      {loaded && !loadError && items.length > 0 && (
         <>
           <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             <li>
@@ -205,8 +291,26 @@ export default function Wardrobe({
               />
             ))}
           </ul>
+
           {visible.length === 0 && (
             <p className="glass-2 mt-4 rounded-[20px] p-4 text-center">{copy.wardrobe.emptyCategory}</p>
+          )}
+
+          {/* Tombol Pakai data contoh tetap tersedia selama belum mencapai batas 40 item (prd-backend.md B2). */}
+          {!isFull && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={loadingSample}
+                onClick={handleUseSample}
+              >
+                {loadingSample && (
+                  <LoaderCircle size={16} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+                )}
+                {copy.buttons.useSample}
+              </button>
+            </div>
           )}
         </>
       )}
@@ -229,7 +333,10 @@ export default function Wardrobe({
         <ConfirmDialog
           title={copy.wardrobe.confirmDeleteTitle}
           body={copy.wardrobe.confirmDeleteBody(toDelete.name)}
-          onCancel={() => setToDelete(null)}
+          deleting={deleting}
+          onCancel={() => {
+            if (!deleting) setToDelete(null);
+          }}
           onConfirm={confirmDelete}
         />
       )}
@@ -258,7 +365,7 @@ function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardPr
     <li className="relative">
       <div className="card-flat relative aspect-square overflow-hidden rounded-[20px]">
         {item.photo ? (
-          // Foto disimpan sebagai data URL di browser, jadi memakai <img> biasa, bukan next/image.
+          // Foto disimpan sebagai data URL, jadi memakai <img> biasa, bukan next/image.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.photo} alt={item.name} className="h-full w-full object-cover" />
         ) : (
@@ -274,7 +381,11 @@ function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardPr
 
         {/* Kapsul bawah: nama dan titik warna. */}
         <div className="capsule-solid absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-full py-1.5 pl-2 pr-3">
-          <span className="swatch h-4 w-4 shrink-0" style={{ backgroundColor: item.colorHex }} aria-hidden="true" />
+          <span
+            className="swatch h-4 w-4 shrink-0"
+            style={{ backgroundColor: item.colorHex }}
+            aria-hidden="true"
+          />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold leading-tight">{item.name}</span>
             <span className="block truncate text-xs leading-tight">
@@ -296,7 +407,11 @@ function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardPr
 
       {menuOpen && (
         <div className="capsule-solid absolute right-2 top-14 z-20 flex min-w-[140px] flex-col overflow-hidden rounded-2xl shadow-lg">
-          <button type="button" onClick={onEdit} className="flex min-h-11 items-center gap-2 px-4 text-left font-medium hover:bg-batter/60">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="flex min-h-11 items-center gap-2 px-4 text-left font-medium hover:bg-batter/60"
+          >
             <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
             {copy.buttons.edit}
           </button>
@@ -319,28 +434,31 @@ function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardPr
 interface ItemFormProps {
   initial: WardrobeItem | null;
   onCancel: () => void;
-  onSave: (item: WardrobeItem) => boolean;
+  onSave: (draft: WardrobeItemDraft, existingId?: string) => Promise<boolean>;
 }
 
 function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
-  const defaultColor = colors.basicColors.find((c) => c.name === "Krem") ?? colors.basicColors[0];
+  const defaultColor =
+    colors.basicColors.find((c) => c.name === "Krem") ?? colors.basicColors[0];
   const initialHex = (initial?.colorHex ?? defaultColor.hex).toUpperCase();
 
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState<Category>(initial?.category ?? "atasan");
-  const [accessoryType, setAccessoryType] = useState<AccessoryType>(initial?.accessoryType ?? "lainnya");
+  const [accessoryType, setAccessoryType] = useState<AccessoryType>(
+    initial?.accessoryType ?? "lainnya",
+  );
   const [colorHex, setColorHex] = useState(initialHex);
   const [colorName, setColorName] = useState(initial?.colorName ?? nearestColorName(initialHex));
   const [note, setNote] = useState(initial?.note ?? "");
   const [photo, setPhoto] = useState<string | undefined>(initial?.photo);
   const [processing, setProcessing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; color?: string; photo?: string }>({});
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useDialogBehavior(onCancel, nameRef);
 
-  // Memperbarui warna dari bulatan spektrum (color picker) atau pilihan cepat.
   const applyHex = (hex: string, explicitName?: string) => {
     const normalized = hex.toUpperCase();
     setColorHex(normalized);
@@ -366,8 +484,10 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
     }
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving || processing) return;
+
     const trimmedName = name.trim().slice(0, 60);
     const trimmedColorName = (colorName.trim() || nearestColorName(colorHex)).slice(0, 30);
     const validHex = /^#[0-9A-Fa-f]{6}$/.test(colorHex);
@@ -379,22 +499,34 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
     if (!trimmedName || !validHex) return;
 
     const trimmedNote = note.trim().slice(0, 80);
-    onSave({
-      id: initial?.id ?? newId(),
-      name: trimmedName,
-      category,
-      accessoryType: category === "aksesoris" ? accessoryType : undefined,
-      colorName: trimmedColorName,
-      colorHex: colorHex.toUpperCase(),
-      note: trimmedNote || undefined,
-      photo,
-      createdAt: initial?.createdAt ?? Date.now(),
-    });
+    setSaving(true);
+    try {
+      await onSave(
+        {
+          name: trimmedName,
+          category,
+          accessoryType: category === "aksesoris" ? accessoryType : undefined,
+          colorName: trimmedColorName,
+          colorHex: colorHex.toUpperCase(),
+          note: trimmedNote || undefined,
+          photo,
+        },
+        initial?.id,
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="backdrop fade-in absolute inset-0" aria-hidden="true" onClick={onCancel} />
+      <div
+        className="backdrop fade-in absolute inset-0"
+        aria-hidden="true"
+        onClick={() => {
+          if (!saving) onCancel();
+        }}
+      />
       <form
         role="dialog"
         aria-modal="true"
@@ -410,6 +542,7 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
           <button
             type="button"
             onClick={onCancel}
+            disabled={saving}
             aria-label={copy.buttons.close}
             className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-batter/60"
           >
@@ -429,6 +562,7 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
           maxLength={60}
           placeholder={copy.form.namePlaceholder}
           onChange={(e) => setName(e.target.value)}
+          disabled={saving}
           aria-invalid={Boolean(errors.name)}
           aria-describedby={errors.name ? "item-name-error" : undefined}
         />
@@ -439,7 +573,7 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
         )}
 
         {/* Kategori */}
-        <fieldset className="mt-5">
+        <fieldset className="mt-5" disabled={saving}>
           <legend className="label-caps">{copy.form.category}</legend>
           <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
             {CATEGORIES.map((c) => {
@@ -463,7 +597,7 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
 
         {/* Sub-jenis aksesoris */}
         {category === "aksesoris" && (
-          <fieldset className="mt-5">
+          <fieldset className="mt-5" disabled={saving}>
             <legend className="label-caps">{copy.form.accessoryType}</legend>
             <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
               {ACCESSORY_TYPES.map((t) => (
@@ -483,12 +617,11 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
         )}
 
         {/* Warna: Bulatan Spektrum (dengan Eyedropper) + Pilihan Cepat */}
-        <fieldset className="mt-5">
+        <fieldset className="mt-5" disabled={saving}>
           <legend className="label-caps">{copy.form.color}</legend>
           <p className="mt-1 text-xs">{copy.form.spectrumHint}</p>
 
           <div className="card-flat mt-2.5 space-y-3.5 rounded-[20px] p-4">
-            {/* Bulatan spektrum di kiri (klik untuk buka spektrum + eyedropper) + kotak nama warna */}
             <div className="flex flex-wrap items-center gap-3">
               <label
                 title={copy.form.openNativePicker}
@@ -526,10 +659,13 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
               </div>
             </div>
 
-            {/* Deretan Pilihan Cepat (basicColors) */}
             <div className="border-t border-caramel/20 pt-3">
               <p className="text-xs font-semibold">{copy.form.quickSwatchesLabel}</p>
-              <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={copy.form.quickSwatchesLabel}>
+              <div
+                className="mt-2 flex flex-wrap gap-2"
+                role="radiogroup"
+                aria-label={copy.form.quickSwatchesLabel}
+              >
                 {colors.basicColors.map((c) => {
                   const selected = colorHex.toUpperCase() === c.hex.toUpperCase();
                   return (
@@ -570,21 +706,46 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
           <div className="mt-2 flex items-center gap-3">
             {photo && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt={name || copy.form.photo} className="h-20 w-20 rounded-2xl object-cover" />
+              <img
+                src={photo}
+                alt={name || copy.form.photo}
+                className="h-20 w-20 rounded-2xl object-cover"
+              />
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()} disabled={processing}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => fileRef.current?.click()}
+                disabled={processing || saving}
+              >
                 <ImagePlus size={18} strokeWidth={1.5} aria-hidden="true" />
-                {processing ? copy.form.photoProcessing : photo ? copy.buttons.changePhoto : copy.buttons.choosePhoto}
+                {processing
+                  ? copy.form.photoProcessing
+                  : photo
+                    ? copy.buttons.changePhoto
+                    : copy.buttons.choosePhoto}
               </button>
               {photo && !processing && (
-                <button type="button" className="btn-secondary" onClick={() => setPhoto(undefined)}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={saving}
+                  onClick={() => setPhoto(undefined)}
+                >
                   {copy.buttons.removePhoto}
                 </button>
               )}
             </div>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhoto} tabIndex={-1} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handlePhoto}
+            tabIndex={-1}
+          />
           <p className="mt-1 text-sm">{copy.form.photoHint}</p>
           {errors.photo && <p className="mt-1 text-sm font-medium text-danger">{errors.photo}</p>}
         </div>
@@ -599,14 +760,18 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
           value={note}
           maxLength={80}
           placeholder={copy.form.notePlaceholder}
+          disabled={saving}
           onChange={(e) => setNote(e.target.value)}
         />
 
         <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button type="button" className="btn-secondary" onClick={onCancel}>
+          <button type="button" className="btn-secondary" disabled={saving} onClick={onCancel}>
             {copy.buttons.cancel}
           </button>
-          <button type="submit" className="btn-primary" disabled={processing}>
+          <button type="submit" className="btn-primary" disabled={processing || saving}>
+            {saving && (
+              <LoaderCircle size={18} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+            )}
             {copy.buttons.save}
           </button>
         </div>
@@ -620,11 +785,12 @@ function ItemForm({ initial, onCancel, onSave }: ItemFormProps) {
 interface ConfirmDialogProps {
   title: string;
   body: string;
+  deleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-function ConfirmDialog({ title, body, onCancel, onConfirm }: ConfirmDialogProps) {
+function ConfirmDialog({ title, body, deleting, onCancel, onConfirm }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   useDialogBehavior(onCancel, cancelRef);
 
@@ -645,11 +811,26 @@ function ConfirmDialog({ title, body, onCancel, onConfirm }: ConfirmDialogProps)
           {body}
         </p>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button ref={cancelRef} type="button" className="btn-secondary" onClick={onCancel}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="btn-secondary"
+            disabled={deleting}
+            onClick={onCancel}
+          >
             {copy.buttons.cancel}
           </button>
-          <button type="button" className="btn-danger" onClick={onConfirm}>
-            <Trash size={18} strokeWidth={1.5} aria-hidden="true" />
+          <button
+            type="button"
+            className="btn-danger"
+            disabled={deleting}
+            onClick={onConfirm}
+          >
+            {deleting ? (
+              <LoaderCircle size={18} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash size={18} strokeWidth={1.5} aria-hidden="true" />
+            )}
             {copy.buttons.delete}
           </button>
         </div>
@@ -678,7 +859,14 @@ function useDialogBehavior(onClose: () => void, focusRef: RefObject<HTMLElement 
 // Ilustrasi garis gantungan baju untuk keadaan kosong (design.md bagian 7).
 function HangerIllustration() {
   return (
-    <svg width="96" height="72" viewBox="0 0 96 72" fill="none" aria-hidden="true" className="text-cocoa">
+    <svg
+      width="96"
+      height="72"
+      viewBox="0 0 96 72"
+      fill="none"
+      aria-hidden="true"
+      className="text-cocoa"
+    >
       <path
         d="M48 22c0-6 4-9 8-9s7 3 7 7-3 6-7 8l-8 5L8 58c-3 2-2 6 2 6h76c4 0 5-4 2-6L48 33"
         stroke="currentColor"

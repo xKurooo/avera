@@ -1,7 +1,7 @@
 "use client";
 
-// Tab Ide Outfit (03): meminta AI memilih satu outfit harian dari lemari pengguna,
-// menampilkannya di Papan Outfit 2D, dan menyimpannya ke daftar Tersimpan.
+// Tab Ide Outfit: meminta AI memilih satu outfit harian dari lemari pengguna,
+// menampilkannya di Papan Outfit 2D, dan menyimpannya ke database lewat halaman utama.
 
 import { useState } from "react";
 import {
@@ -13,6 +13,7 @@ import {
   Footprints,
   Gem,
   Info,
+  LoaderCircle,
   RefreshCw,
   Shirt,
   Sparkles,
@@ -21,11 +22,10 @@ import {
 import OutfitBoard from "@/components/OutfitBoard";
 import type { BoardItem } from "@/components/OutfitBoard";
 import { copy } from "@/lib/copy";
+import { AI_DAILY_LIMIT } from "@/lib/limits";
 import { availableModes, buildPalette, isLightColor } from "@/lib/palette";
-import { MAX_DAILY_REQUESTS, incrementDailyQuota, loadDailyQuota } from "@/lib/storage";
 import { CATEGORIES } from "@/lib/types";
 import type {
-  DailyQuota,
   GeneratedOutfit,
   Mode,
   OutfitErrorResponse,
@@ -39,8 +39,10 @@ interface OutfitIdeasProps {
   items: WardrobeItem[];
   profile: StyleProfile;
   mode: Mode | null;
+  usedToday: number;
+  onOutfitGenerated: () => void;
   onChangeMode: (next: Mode) => void;
-  onSaveOutfit: (outfit: GeneratedOutfit, mode: Mode) => boolean;
+  onSaveOutfit: (outfit: GeneratedOutfit, mode: Mode) => Promise<boolean>;
   onOpenWardrobe: () => void;
   onOpenProfile: () => void;
   onOpenPalette: () => void;
@@ -75,14 +77,16 @@ export default function OutfitIdeas({
   items,
   profile,
   mode,
+  usedToday,
+  onOutfitGenerated,
   onChangeMode,
   onSaveOutfit,
   onOpenWardrobe,
   onOpenProfile,
   onOpenPalette,
 }: OutfitIdeasProps) {
-  const [quota, setQuota] = useState<DailyQuota>(() => loadDailyQuota());
   const [loading, setLoading] = useState(false);
+  const [savingOutfit, setSavingOutfit] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<GeneratedOutfit | null>(null);
   const [savedCurrent, setSavedCurrent] = useState(false);
@@ -92,7 +96,7 @@ export default function OutfitIdeas({
   const hasTop = items.some((i) => i.category === "atasan");
   const hasBottom = items.some((i) => i.category === "bawahan");
   const wardrobeReady = hasTop && hasBottom;
-  const quotaReached = quota.count >= MAX_DAILY_REQUESTS;
+  const quotaReached = usedToday >= AI_DAILY_LIMIT;
 
   const activePalette = mode ? buildPalette(mode, profile) : [];
 
@@ -111,9 +115,7 @@ export default function OutfitIdeas({
   const requestOutfit = async (previousOutfits: string[][]) => {
     if (!mode || !wardrobeReady) return;
 
-    const currentQuota = loadDailyQuota();
-    if (currentQuota.count >= MAX_DAILY_REQUESTS) {
-      setQuota(currentQuota);
+    if (quotaReached) {
       setErrorMessage(copy.ideas.quotaReached);
       return;
     }
@@ -153,8 +155,7 @@ export default function OutfitIdeas({
         return;
       }
 
-      // Hanya catat kuota ketika AI berhasil memberi jawaban valid.
-      setQuota(incrementDailyQuota());
+      onOutfitGenerated();
       setResult(data.outfit);
       setSavedCurrent(false);
       setHistory((prev) => [...prev, data.outfit.itemIds]);
@@ -183,10 +184,15 @@ export default function OutfitIdeas({
     photo: item.photo,
   }));
 
-  const handleSave = () => {
-    if (!result || !mode || savedCurrent) return;
-    if (onSaveOutfit(result, mode)) {
-      setSavedCurrent(true);
+  const handleSave = async () => {
+    if (!result || !mode || savedCurrent || savingOutfit) return;
+    setSavingOutfit(true);
+    try {
+      if (await onSaveOutfit(result, mode)) {
+        setSavedCurrent(true);
+      }
+    } finally {
+      setSavingOutfit(false);
     }
   };
 
@@ -201,7 +207,7 @@ export default function OutfitIdeas({
             </h1>
           </div>
           <p className="label-caps pb-1" aria-live="polite">
-            {copy.ideas.quotaStatus(quota.count, MAX_DAILY_REQUESTS)}
+            {copy.ideas.quotaStatus(usedToday, AI_DAILY_LIMIT)}
           </p>
         </div>
 
@@ -268,18 +274,15 @@ export default function OutfitIdeas({
         </div>
       )}
 
-      {/* Keadaan 3: Kartu utama glass-dark dengan Papan Outfit 2D di kiri/atas (design.md bagian 8) */}
+      {/* Keadaan 3: Kartu utama glass-dark dengan Papan Outfit 2D di kiri/atas */}
       {mode && wardrobeReady && (
         <div className="glass-dark rounded-[28px] p-6 sm:p-8">
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_1fr] lg:gap-8">
-            {/* Kolom kiri/atas: Papan Outfit 2D */}
             <div className="flex flex-col items-center">
               <OutfitBoard items={loading ? [] : boardItems} loading={loading} />
             </div>
 
-            {/* Kolom kanan/bawah: isi ajakan, loading, galat, atau hasil outfit */}
             <div className="flex min-h-full flex-col justify-between space-y-6">
-              {/* Indikator loading */}
               {loading && (
                 <div role="status" aria-live="polite" className="py-8">
                   <p className="font-serif text-2xl sm:text-[28px]">{copy.ideas.loading}</p>
@@ -287,7 +290,6 @@ export default function OutfitIdeas({
                 </div>
               )}
 
-              {/* Pesan galat ramah */}
               {!loading && errorMessage && (
                 <div
                   role="alert"
@@ -316,7 +318,6 @@ export default function OutfitIdeas({
                 </div>
               )}
 
-              {/* Keadaan awal: siluet kosong + ajakan + tombol bundar panah */}
               {!loading && !result && !errorMessage && (
                 <div className="py-4">
                   <p className="font-serif text-2xl sm:text-[28px]">{copy.ideas.initialTitle}</p>
@@ -340,11 +341,14 @@ export default function OutfitIdeas({
                       <ArrowUpRight size={20} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </div>
-                  {quotaReached && <p className="mt-3 text-sm">{copy.ideas.quotaReached}</p>}
+                  <p className="mt-3 text-xs opacity-85">
+                    {quotaReached
+                      ? copy.ideas.quotaReached
+                      : copy.ideas.quotaStatus(usedToday, AI_DAILY_LIMIT)}
+                  </p>
                 </div>
               )}
 
-              {/* Hasil ide outfit */}
               {!loading && result && (
                 <div className="space-y-5">
                   <div>
@@ -393,13 +397,11 @@ export default function OutfitIdeas({
                     </ul>
                   </div>
 
-                  {/* Alasan padu padan */}
                   <div className="rounded-[20px] border border-ivory/25 bg-ivory/10 p-4">
                     <p className="label-caps">{copy.ideas.reasonLabel}</p>
                     <p className="mt-1.5">{result.reason}</p>
                   </div>
 
-                  {/* Swatch palet yang dipakai + Catatan palet */}
                   <div className="rounded-[20px] border border-ivory/25 bg-ivory/10 p-4">
                     <p className="label-caps">{copy.ideas.paletteNoteLabel}</p>
                     <p className="mt-1.5">{result.paletteNote}</p>
@@ -422,25 +424,26 @@ export default function OutfitIdeas({
                     )}
                   </div>
 
-                  {/* Tombol utama Simpan outfit + tombol sekunder Coba ide lain */}
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
                       type="button"
-                      disabled={savedCurrent}
+                      disabled={savedCurrent || savingOutfit}
                       onClick={handleSave}
                       className="btn-primary on-dark"
                     >
-                      {savedCurrent ? (
-                        <>
-                          <Check size={18} strokeWidth={2} aria-hidden="true" />
-                          {copy.buttons.savedAlready}
-                        </>
+                      {savingOutfit ? (
+                        <LoaderCircle
+                          size={18}
+                          strokeWidth={1.5}
+                          className="animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : savedCurrent ? (
+                        <Check size={18} strokeWidth={2} aria-hidden="true" />
                       ) : (
-                        <>
-                          <Bookmark size={18} strokeWidth={1.5} aria-hidden="true" />
-                          {copy.buttons.saveOutfit}
-                        </>
+                        <Bookmark size={18} strokeWidth={1.5} aria-hidden="true" />
                       )}
+                      {savedCurrent ? copy.buttons.savedAlready : copy.buttons.saveOutfit}
                     </button>
 
                     <button
@@ -452,8 +455,12 @@ export default function OutfitIdeas({
                       <RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />
                       {copy.buttons.tryAnother}
                     </button>
-                    {quotaReached && <span className="text-sm">{copy.ideas.quotaReached}</span>}
                   </div>
+                  <p className="text-xs opacity-85">
+                    {quotaReached
+                      ? copy.ideas.quotaReached
+                      : copy.ideas.quotaStatus(usedToday, AI_DAILY_LIMIT)}
+                  </p>
                 </div>
               )}
             </div>

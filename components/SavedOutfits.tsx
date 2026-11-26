@@ -12,6 +12,7 @@ import {
   Droplet,
   Footprints,
   Gem,
+  LoaderCircle,
   Shirt,
   Trash,
   Watch,
@@ -27,7 +28,7 @@ import type { SavedOutfit, WardrobeItem } from "@/lib/types";
 interface SavedOutfitsProps {
   outfits: SavedOutfit[];
   items: WardrobeItem[];
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => Promise<void>;
   onOpenIdeas: () => void;
 }
 
@@ -95,14 +96,20 @@ export default function SavedOutfits({
 }: SavedOutfitsProps) {
   const [selected, setSelected] = useState<SavedOutfit | null>(null);
   const [toDelete, setToDelete] = useState<SavedOutfit | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const sorted = [...outfits].sort((a, b) => b.createdAt - a.createdAt);
 
-  const confirmDelete = () => {
-    if (!toDelete) return;
-    onDelete(toDelete.id);
-    if (selected?.id === toDelete.id) setSelected(null);
-    setToDelete(null);
+  const confirmDelete = async () => {
+    if (!toDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(toDelete.id);
+      if (selected?.id === toDelete.id) setSelected(null);
+      setToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -199,7 +206,10 @@ export default function SavedOutfits({
       {/* Dialog konfirmasi hapus */}
       {toDelete && (
         <ConfirmDeleteDialog
-          onCancel={() => setToDelete(null)}
+          deleting={deleting}
+          onCancel={() => {
+            if (!deleting) setToDelete(null);
+          }}
           onConfirm={confirmDelete}
         />
       )}
@@ -335,9 +345,11 @@ function OutfitDetailDialog({
 // ---------- Dialog konfirmasi hapus ----------
 
 function ConfirmDeleteDialog({
+  deleting,
   onCancel,
   onConfirm,
 }: {
+  deleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -361,11 +373,21 @@ function ConfirmDeleteDialog({
           {copy.saved.confirmDeleteBody}
         </p>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button ref={cancelRef} type="button" className="btn-secondary" onClick={onCancel}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="btn-secondary"
+            disabled={deleting}
+            onClick={onCancel}
+          >
             {copy.buttons.cancel}
           </button>
-          <button type="button" className="btn-danger" onClick={onConfirm}>
-            <Trash size={18} strokeWidth={1.5} aria-hidden="true" />
+          <button type="button" className="btn-danger" disabled={deleting} onClick={onConfirm}>
+            {deleting ? (
+              <LoaderCircle size={18} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash size={18} strokeWidth={1.5} aria-hidden="true" />
+            )}
             {copy.buttons.delete}
           </button>
         </div>

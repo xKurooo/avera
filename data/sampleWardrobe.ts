@@ -1,9 +1,8 @@
-// Data contoh untuk mencoba AVÉRA tanpa mengisi lemari sendiri.
+// Data contoh untuk mencoba AVÉRA tanpa mengisi lemari satu per satu.
 // Kode warna tidak ditulis di sini; diambil dari colors.json (basicColors) berdasarkan nama.
 
 import colors from "./colors.json";
-import { newId } from "@/lib/storage";
-import type { AccessoryType, Category, WardrobeItem } from "@/lib/types";
+import type { AccessoryType, Category, WardrobeItemDraft } from "@/lib/types";
 
 interface SampleEntry {
   name: string;
@@ -29,22 +28,18 @@ const SAMPLE: SampleEntry[] = [
   { name: "Kalung emas tipis", category: "aksesoris", accessoryType: "kalung", colorName: "Emas" },
 ];
 
-export function buildSampleWardrobe(): WardrobeItem[] {
-  const now = Date.now();
-  return SAMPLE.flatMap((entry, index) => {
+export function buildSampleWardrobeDrafts(): WardrobeItemDraft[] {
+  return SAMPLE.flatMap((entry) => {
     const color = colors.basicColors.find((c) => c.name === entry.colorName);
-    // Jika nama warna tidak ditemukan (salah ketik), item dilewati agar tidak merusak tampilan.
     if (!color) return [];
     return [
       {
-        id: newId(),
         name: entry.name,
         category: entry.category,
         accessoryType: entry.accessoryType,
         colorName: color.name,
         colorHex: color.hex,
         note: entry.note,
-        createdAt: now + index,
       },
     ];
   });
