@@ -376,6 +376,18 @@ export async function removeWardrobeItem(id: string): Promise<DbResult<true>> {
   }
 }
 
+// Menghapus beberapa pakaian sekaligus milik pengguna yang sedang masuk.
+export async function removeWardrobeItems(ids: string[]): Promise<DbResult<true>> {
+  if (ids.length === 0) return { ok: true, data: true };
+  try {
+    const { error } = await createClient().from("wardrobe_items").delete().in("id", ids);
+    if (error) return { ok: false, reason: classifyError(error) };
+    return { ok: true, data: true };
+  } catch (err) {
+    return { ok: false, reason: classifyError(err) };
+  }
+}
+
 // ---------- Outfit Tersimpan ----------
 
 export interface NewSavedOutfitInput {

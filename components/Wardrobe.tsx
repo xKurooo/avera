@@ -1,6 +1,6 @@
 "use client";
 
-// Tab Lemari: melihat, menambah, mengubah, dan menghapus pakaian.
+// Tab Lemari: melihat, menambah, mengubah, memilih banyak, dan menghapus pakaian.
 // Semua akses database dijalankan oleh halaman utama lewat lib/db.ts; komponen ini hanya mengatur tampilan.
 
 import { useEffect, useRef, useState } from "react";
@@ -14,11 +14,14 @@ import {
   Gem,
   ImagePlus,
   Info,
+  ListChecks,
   LoaderCircle,
   Pencil,
   Plus,
   RefreshCw,
   Shirt,
+  Square,
+  SquareCheck,
   Trash,
   Watch,
   X,
@@ -43,6 +46,7 @@ interface WardrobeProps {
   onAdd: (draft: WardrobeItemDraft) => Promise<boolean>;
   onUpdate: (id: string, draft: WardrobeItemDraft) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
+  onDeleteMany: (ids: string[]) => Promise<boolean>;
   onUseSample: () => Promise<void>;
   onNotify: (message: string) => void;
   formTarget: FormTarget;
@@ -91,6 +95,7 @@ export default function Wardrobe({
   onAdd,
   onUpdate,
   onDelete,
+  onDeleteMany,
   onUseSample,
   onNotify,
   formTarget,
@@ -99,6 +104,9 @@ export default function Wardrobe({
   const [filter, setFilter] = useState<Filter>("semua");
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<WardrobeItem | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
 
@@ -112,6 +120,39 @@ export default function Wardrobe({
   );
   const visible = filter === "semua" ? sorted : sorted.filter((i) => i.category === filter);
   const countOf = (c: Category) => items.filter((i) => i.category === c).length;
+
+  // Hanya hitung ID yang masih benar-benar ada di lemari.
+  const existingIdSet = new Set(items.map((i) => i.id));
+  const activeSelectedIds = Array.from(selectedIds).filter((id) => existingIdSet.has(id));
+  const allVisibleSelected =
+    visible.length > 0 && visible.every((i) => selectedIds.has(i.id));
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setConfirmBulkOpen(false);
+  };
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        visible.forEach((i) => next.delete(i.id));
+      } else {
+        visible.forEach((i) => next.add(i.id));
+      }
+      return next;
+    });
+  };
 
   const openAdd = () => {
     if (isFull) {
@@ -144,6 +185,19 @@ export default function Wardrobe({
     }
   };
 
+  const confirmBulkDelete = async () => {
+    if (activeSelectedIds.length === 0 || deleting) return;
+    setDeleting(true);
+    try {
+      const ok = await onDeleteMany(activeSelectedIds);
+      if (ok) {
+        exitSelectMode();
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleUseSample = async () => {
     if (loadingSample || isFull) {
       if (isFull) onNotify(copy.wardrobe.full);
@@ -159,20 +213,71 @@ export default function Wardrobe({
 
   return (
     <section className="rise-in">
-      {/* Kepala tab: judul, jumlah item, dan filter kategori. */}
+      {/* Kepala tab: judul, jumlah item, tombol Pilih, dan filter kategori. */}
       <div className="glass-2 rounded-[28px] p-5 sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-serif text-[32px] leading-tight sm:text-[44px]">
               {copy.wardrobe.title} <em>{copy.wardrobe.titleItalic}</em>
             </h1>
           </div>
           {loaded && !loadError && (
-            <p className="label-caps pb-2" aria-live="polite">
-              {copy.wardrobe.count(items.length, MAX_ITEMS)}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="label-caps" aria-live="polite">
+                {copy.wardrobe.count(items.length, MAX_ITEMS)}
+              </p>
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={selectMode}
+                  onClick={() => {
+                    setMenuOpenId(null);
+                    if (selectMode) exitSelectMode();
+                    else setSelectMode(true);
+                  }}
+                  className="chip"
+                >
+                  <ListChecks size={16} strokeWidth={1.5} aria-hidden="true" />
+                  {selectMode ? copy.buttons.doneSelecting : copy.buttons.selectItems}
+                </button>
+              )}
+            </div>
           )}
         </div>
+
+        {/* Bilah aksi saat mode Pilih aktif */}
+        {selectMode && items.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-caramel/30 bg-ivory/80 px-4 py-2.5">
+            <span className="text-sm font-semibold" aria-live="polite">
+              {copy.wardrobe.selectedCount(activeSelectedIds.length)}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {visible.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleSelectAllVisible}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-caramel/35 bg-ivory px-3.5 text-xs font-semibold hover:bg-batter/50"
+                >
+                  {allVisibleSelected ? (
+                    <SquareCheck size={15} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Square size={15} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  {allVisibleSelected ? copy.buttons.unselectAll : copy.buttons.selectAll}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={activeSelectedIds.length === 0 || deleting}
+                onClick={() => setConfirmBulkOpen(true)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger px-4 text-xs font-semibold text-ivory disabled:opacity-45"
+              >
+                <Trash size={15} strokeWidth={1.75} aria-hidden="true" />
+                {copy.buttons.deleteSelected(activeSelectedIds.length)}
+              </button>
+            </div>
+          </div>
+        )}
 
         {isFull && (
           <p className="mt-4 flex items-start gap-2 rounded-2xl bg-ivory/80 p-3 text-sm font-medium text-danger">
@@ -193,7 +298,8 @@ export default function Wardrobe({
               aria-pressed={filter === "semua"}
               onClick={() => setFilter("semua")}
             >
-              {copy.wardrobe.filterAll} <span className="tabular-nums opacity-80">{items.length}</span>
+              {copy.wardrobe.filterAll}{" "}
+              <span className="tabular-nums opacity-80">{items.length}</span>
             </button>
             {CATEGORIES.map((c) => (
               <button
@@ -229,7 +335,7 @@ export default function Wardrobe({
         </div>
       )}
 
-      {/* Keadaan kosong. */}
+      {/* Keadaan kosong (tombol Pakai data contoh hanya muncul saat lemari kosong agar tidak memicu duplikasi). */}
       {loaded && !loadError && items.length === 0 && (
         <div className="glass-2 mt-6 flex flex-col items-center rounded-[28px] p-8 text-center">
           <HangerIllustration />
@@ -255,30 +361,37 @@ export default function Wardrobe({
         </div>
       )}
 
-      {/* Grid item. Kartu pertama selalu kartu "Tambah". */}
+      {/* Grid item. Saat mode pilih mati, kartu pertama adalah kartu "Tambah". */}
       {loaded && !loadError && items.length > 0 && (
         <>
           <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            <li>
-              <button
-                type="button"
-                onClick={openAdd}
-                aria-disabled={isFull}
-                className={`dashed-card flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-[20px] font-semibold text-cocoa ${
-                  isFull ? "opacity-50" : "hover:bg-ivory/60"
-                }`}
-              >
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ivory/80">
-                  <Plus size={22} strokeWidth={1.5} aria-hidden="true" />
-                </span>
-                <span className="rounded-full bg-ivory/80 px-3 py-1 text-sm">{copy.buttons.addItem}</span>
-              </button>
-            </li>
+            {!selectMode && (
+              <li>
+                <button
+                  type="button"
+                  onClick={openAdd}
+                  aria-disabled={isFull}
+                  className={`dashed-card flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-[20px] font-semibold text-cocoa ${
+                    isFull ? "opacity-50" : "hover:bg-ivory/60"
+                  }`}
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ivory/80">
+                    <Plus size={22} strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                  <span className="rounded-full bg-ivory/80 px-3 py-1 text-sm">
+                    {copy.buttons.addItem}
+                  </span>
+                </button>
+              </li>
+            )}
             {visible.map((item) => (
               <ItemCard
                 key={item.id}
                 item={item}
-                menuOpen={menuOpenId === item.id}
+                selectMode={selectMode}
+                selected={selectedIds.has(item.id)}
+                onToggleSelect={() => toggleSelectId(item.id)}
+                menuOpen={!selectMode && menuOpenId === item.id}
                 onToggleMenu={() => setMenuOpenId(menuOpenId === item.id ? null : item.id)}
                 onEdit={() => {
                   setMenuOpenId(null);
@@ -293,30 +406,15 @@ export default function Wardrobe({
           </ul>
 
           {visible.length === 0 && (
-            <p className="glass-2 mt-4 rounded-[20px] p-4 text-center">{copy.wardrobe.emptyCategory}</p>
-          )}
-
-          {/* Tombol Pakai data contoh tetap tersedia selama belum mencapai batas 40 item (prd-backend.md B2). */}
-          {!isFull && (
-            <div className="mt-6 flex justify-center">
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={loadingSample}
-                onClick={handleUseSample}
-              >
-                {loadingSample && (
-                  <LoaderCircle size={16} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
-                )}
-                {copy.buttons.useSample}
-              </button>
-            </div>
+            <p className="glass-2 mt-4 rounded-[20px] p-4 text-center">
+              {copy.wardrobe.emptyCategory}
+            </p>
           )}
         </>
       )}
 
       {/* Lapisan tak terlihat untuk menutup menu saat mengetuk di luar menu. */}
-      {menuOpenId && (
+      {menuOpenId && !selectMode && (
         <div className="fixed inset-0 z-10" aria-hidden="true" onClick={() => setMenuOpenId(null)} />
       )}
 
@@ -329,6 +427,7 @@ export default function Wardrobe({
         />
       )}
 
+      {/* Dialog konfirmasi hapus satu pakaian */}
       {toDelete && (
         <ConfirmDialog
           title={copy.wardrobe.confirmDeleteTitle}
@@ -340,6 +439,19 @@ export default function Wardrobe({
           onConfirm={confirmDelete}
         />
       )}
+
+      {/* Dialog konfirmasi hapus banyak pakaian sekaligus */}
+      {confirmBulkOpen && activeSelectedIds.length > 0 && (
+        <ConfirmDialog
+          title={copy.wardrobe.confirmBulkDeleteTitle(activeSelectedIds.length)}
+          body={copy.wardrobe.confirmBulkDeleteBody}
+          deleting={deleting}
+          onCancel={() => {
+            if (!deleting) setConfirmBulkOpen(false);
+          }}
+          onConfirm={confirmBulkDelete}
+        />
+      )}
     </section>
   );
 }
@@ -348,13 +460,25 @@ export default function Wardrobe({
 
 interface ItemCardProps {
   item: WardrobeItem;
+  selectMode: boolean;
+  selected: boolean;
+  onToggleSelect: () => void;
   menuOpen: boolean;
   onToggleMenu: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardProps) {
+function ItemCard({
+  item,
+  selectMode,
+  selected,
+  onToggleSelect,
+  menuOpen,
+  onToggleMenu,
+  onEdit,
+  onDelete,
+}: ItemCardProps) {
   const light = isLightColor(item.colorHex);
   const subLabel =
     item.category === "aksesoris" && item.accessoryType
@@ -363,7 +487,11 @@ function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardPr
 
   return (
     <li className="relative">
-      <div className="card-flat relative aspect-square overflow-hidden rounded-[20px]">
+      <div
+        className={`card-flat relative aspect-square overflow-hidden rounded-[20px] transition-all ${
+          selectMode && selected ? "ring-3 ring-wine" : ""
+        }`}
+      >
         {item.photo ? (
           // Foto disimpan sebagai data URL, jadi memakai <img> biasa, bukan next/image.
           // eslint-disable-next-line @next/next/no-img-element
@@ -394,15 +522,38 @@ function ItemCard({ item, menuOpen, onToggleMenu, onEdit, onDelete }: ItemCardPr
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleMenu}
-          aria-label={`${copy.buttons.itemMenu} ${item.name}`}
-          aria-expanded={menuOpen}
-          className="capsule-solid absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full"
-        >
-          <Ellipsis size={20} strokeWidth={1.5} aria-hidden="true" />
-        </button>
+        {/* Saat mode Pilih aktif, seluruh area kartu dapat diketuk untuk mencentang/membatalkan centang. */}
+        {selectMode ? (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={selected}
+            aria-label={copy.wardrobe.selectCardLabel(item.name)}
+            onClick={onToggleSelect}
+            className="absolute inset-0 z-10 flex items-start justify-end p-2.5 text-left"
+          >
+            <span
+              className={`flex h-9 w-9 items-center justify-center rounded-full border-2 shadow-md transition-colors ${
+                selected
+                  ? "border-ivory bg-wine text-ivory"
+                  : "border-cocoa/40 bg-ivory/90 text-cocoa"
+              }`}
+              aria-hidden="true"
+            >
+              {selected && <Check size={18} strokeWidth={2.5} />}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onToggleMenu}
+            aria-label={`${copy.buttons.itemMenu} ${item.name}`}
+            aria-expanded={menuOpen}
+            className="capsule-solid absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full"
+          >
+            <Ellipsis size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {menuOpen && (

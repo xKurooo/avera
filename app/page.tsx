@@ -33,6 +33,7 @@ import {
   fetchUserData,
   removeSavedOutfit,
   removeWardrobeItem,
+  removeWardrobeItems,
   saveUserProfile,
   updateWardrobeItem,
 } from "@/lib/db";
@@ -188,8 +189,33 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
     return true;
   }, []);
 
+  const handleDeleteManyItems = useCallback(async (ids: string[]): Promise<boolean> => {
+    if (ids.length === 0) return true;
+    const res = await removeWardrobeItems(ids);
+    if (!res.ok) {
+      setToast(messageForDbReason(res.reason));
+      return false;
+    }
+    const idSet = new Set(ids);
+    setItems((prev) => prev.filter((i) => !idSet.has(i.id)));
+    setToast(copy.wardrobe.bulkDeleted(ids.length));
+    return true;
+  }, []);
+
   const loadSample = useCallback(async () => {
-    const res = await createWardrobeBatch(buildSampleWardrobeDrafts(), items.length);
+    // Saring agar pakaian contoh yang sudah ada (nama + kategori sama) tidak pernah digandakan.
+    const existingKeys = new Set(
+      items.map((i) => `${i.category}|${i.name.trim().toLowerCase()}`),
+    );
+    const freshDrafts = buildSampleWardrobeDrafts().filter(
+      (d) => !existingKeys.has(`${d.category}|${d.name.trim().toLowerCase()}`),
+    );
+    if (freshDrafts.length === 0) {
+      setToast(copy.wardrobe.sampleAlreadyExists);
+      return;
+    }
+
+    const res = await createWardrobeBatch(freshDrafts, items.length);
     if (!res.ok) {
       setToast(messageForDbReason(res.reason));
       return;
@@ -197,7 +223,7 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
     setItems((prev) => [...prev, ...res.data]);
     setToast(copy.wardrobe.sampleLoaded);
     setActiveTab("lemari");
-  }, [items.length]);
+  }, [items]);
 
   // ---------- Aksi Profil ----------
 
@@ -360,6 +386,7 @@ function AppShell({ userId, email }: { userId: string; email: string }) {
             onAdd={handleAddItem}
             onUpdate={handleUpdateItem}
             onDelete={handleDeleteItem}
+            onDeleteMany={handleDeleteManyItems}
             onUseSample={loadSample}
             onNotify={setToast}
             formTarget={formTarget}
