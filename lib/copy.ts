@@ -16,6 +16,29 @@ export const copy = {
     label: "Navigasi utama",
   },
 
+  // Akun dan sesi (prd-backend.md bagian 6.3).
+  auth: {
+    loginTitle: "Masuk ke AVÉRA",
+    signupTitle: "Buat akun AVÉRA",
+    email: "Email",
+    emailPlaceholder: "nama@contoh.com",
+    password: "Kata sandi (minimal 8 karakter)",
+    login: "Masuk",
+    signup: "Daftar",
+    logout: "Keluar",
+    toSignup: "Belum punya akun? Daftar",
+    toLogin: "Sudah punya akun? Masuk",
+    processing: "Memproses…",
+    checkingSession: "Memeriksa akunmu…",
+    errorLogin: "Email atau kata sandi salah.",
+    errorExists: "Email ini sudah terdaftar. Coba masuk.",
+    errorPassword: "Kata sandi minimal 8 karakter.",
+    errorEmail: "Isi email yang valid.",
+    errorNetwork: "Tidak bisa terhubung. Periksa koneksimu lalu coba lagi.",
+    errorGeneric: "Terjadi kendala. Coba lagi sebentar lagi.",
+    accountLabel: "Akun",
+  },
+
   tabs: {
     lemari: "Lemari",
     profil: "Profil",
