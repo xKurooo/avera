@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, QrCode } from "lucide-react";
 import { isAuthApiError, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -94,16 +94,26 @@ export default function AuthForm() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <section className="glass-2 rise-in w-full max-w-[440px] rounded-[32px] p-6 sm:p-8">
-        {/* Header monogram kaca AVÉRA */}
-        <div className="flex items-center gap-3.5">
-          <div className="capsule-solid flex h-14 w-14 shrink-0 items-center justify-center rounded-full p-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-avera.svg" alt={copy.brand} className="h-full w-full object-contain" />
+        {/* Header monogram kaca AVÉRA + tombol akses cepat QR Code PWA */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="capsule-solid flex h-14 w-14 shrink-0 items-center justify-center rounded-full p-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo-avera.svg" alt={copy.brand} className="h-full w-full object-contain" />
+            </div>
+            <div>
+              <p className="label-caps tracking-[0.2em]">{copy.brand}</p>
+              <p className="mt-0.5 text-sm opacity-85">{copy.tagline}</p>
+            </div>
           </div>
-          <div>
-            <p className="label-caps tracking-[0.2em]">{copy.brand}</p>
-            <p className="mt-0.5 text-sm opacity-85">{copy.tagline}</p>
-          </div>
+          <a
+            href="/pwa/index.html"
+            title={copy.auth.pwaQrLabel}
+            aria-label={copy.auth.pwaQrLabel}
+            className="capsule-solid flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-cocoa hover:bg-ivory"
+          >
+            <QrCode size={18} strokeWidth={1.6} aria-hidden="true" />
+          </a>
         </div>
 
         <div className="mt-6 flex items-center gap-2">

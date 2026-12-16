@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#442D1C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AVÉRA" />
+  <meta name="description" content="AVÉRA — Padu padan outfit harian dari isi lemarimu berbasis AI, zodiak, dan undertone." />
+  <title>AVÉRA — Portal PWA &amp; QR Code</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --batter: #E8D1A7;
+      --caramel: #84592B;
+      --wine: #743014;
+      --olive: #9D9167;
+      --cocoa: #442D1C;
+      --ivory: #F8F1E3;
+      --olive-deep: #5F5A3A;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100dvh;
+      font-family: "Manrope", system-ui, -apple-system, sans-serif;
+      color: var(--cocoa);
+      background-color: var(--batter);
+      background-image:
+        linear-gradient(180deg, rgba(248, 241, 227, 0.16) 0%, rgba(232, 209, 167, 0.12) 55%, rgba(68, 45, 28, 0.24) 100%),
+        url("../bg-avera.jpg"),
+        linear-gradient(160deg, var(--ivory) 0%, var(--batter) 42%, var(--caramel) 88%, var(--cocoa) 100%);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      line-height: 1.5;
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(
+        circle at 32% 28%,
+        rgba(255, 255, 255, 0.74) 0%,
+        rgba(255, 248, 236, 0.24) 30%,
+        rgba(214, 190, 158, 0.14) 70%,
+        rgba(255, 255, 255, 0.44) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow:
+        inset 0 6px 18px rgba(255, 255, 255, 0.75),
+        0 24px 60px rgba(68, 45, 28, 0.14);
+    }
+    .orb-1 { width: 300px; height: 300px; top: -60px; left: 50%; transform: translateX(-50%); opacity: 0.65; }
+    .orb-2 { width: 190px; height: 190px; right: 6vw; bottom: 5vh; opacity: 0.7; }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 820px;
+      border-radius: 32px;
+      padding: 28px;
+      background: linear-gradient(
+        140deg,
+        rgba(255, 253, 248, 0.62) 0%,
+        rgba(246, 236, 221, 0.40) 52%,
+        rgba(229, 211, 186, 0.50) 100%
+      );
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+        inset 1.5px 0 1px rgba(255, 255, 255, 0.52),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.34),
+        0 24px 56px rgba(62, 40, 22, 0.18);
+    }
+
+    @media (min-width: 720px) {
+      .card { padding: 36px 40px; }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    @media (min-width: 720px) {
+      .grid { grid-template-columns: 1.15fr 0.85fr; gap: 36px; }
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .app-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      box-shadow: 0 10px 24px rgba(68, 45, 28, 0.22);
+      flex-shrink: 0;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--caramel);
+    }
+
+    h1 {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(36px, 5vw, 52px);
+      line-height: 1.06;
+      margin-top: 16px;
+    }
+    h1 em {
+      color: var(--caramel);
+      font-style: italic;
+    }
+
+    .lead {
+      margin-top: 12px;
+      font-size: 15.5px;
+      opacity: 0.92;
+    }
+
+    .features {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .pill-info {
+      padding: 11px 14px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(255, 253, 249, 0.56), rgba(248, 240, 226, 0.32));
+      border: 1px solid rgba(255, 255, 255, 0.66);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      font-size: 13px;
+    }
+    .pill-info strong {
+      display: block;
+      font-size: 13.5px;
+    }
+
+    .divider {
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.55);
+      margin: 20px 0;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 22px;
+      border-radius: 9999px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 150ms ease, filter 150ms ease;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-primary {
+      background: linear-gradient(135deg, #9C6234 0%, var(--wine) 100%);
+      color: var(--ivory);
+      border: 1px solid rgba(255, 245, 230, 0.52);
+      box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.45), 0 12px 24px rgba(116, 48, 20, 0.25);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, rgba(255, 253, 249, 0.72), rgba(246, 236, 220, 0.5));
+      color: var(--cocoa);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.88), 0 6px 16px rgba(68, 45, 28, 0.1);
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 12.5px;
+      opacity: 0.82;
+    }
+
+    /* Panel QR Code di sisi kanan */
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 22px 20px;
+      border-radius: 26px;
+      background: linear-gradient(135deg, rgba(255, 253, 249, 0.72), rgba(248, 240, 226, 0.48));
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
+        0 14px 32px rgba(68, 45, 28, 0.12);
+    }
+    .qr-frame {
+      width: 216px;
+      height: 216px;
+      padding: 10px;
+      border-radius: 22px;
+      background: var(--ivory);
+      border: 1px solid rgba(132, 89, 43, 0.22);
+      box-shadow: 0 8px 20px rgba(68, 45, 28, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-frame svg,
+    .qr-frame img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 12px;
+    }
+    .qr-title {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 24px;
+      margin-top: 14px;
+    }
+    .qr-sub {
+      font-size: 12.5px;
+      opacity: 0.82;
+      margin-top: 2px;
+    }
+    .url-field {
+      margin-top: 12px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(132, 89, 43, 0.32);
+      background: rgba(255, 253, 249, 0.8);
+      color: var(--cocoa);
+      font-family: inherit;
+      font-size: 12.5px;
+      text-align: center;
+    }
+    .qr-actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    .qr-actions .btn {
+      flex: 1;
+      min-height: 38px;
+      padding: 0 12px;
+      font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+
+  <main class="card">
+    <div class="grid">
+      <!-- Kolom Kiri: Identitas Aplikasi & Tombol Install PWA -->
+      <section>
+        <div class="brand-row">
+          <img src="./icon-192.png" alt="Ikon Aplikasi AVÉRA" class="app-icon" />
+          <div>
+            <div class="badge">
+              <span>AVÉRA · Progressive Web App</span>
+              <span class="dot" aria-hidden="true"></span>
+            </div>
+            <p style="font-size: 13.5px; opacity: 0.84; margin-top: 2px;">Mix &amp; Match Outfit Berbasis AI</p>
+          </div>
+        </div>
+
+        <h1>Padu padan harian dari <em>isi lemarimu.</em></h1>
+        <p class="lead">
+          Catat pakaianmu di lemari digital, pilih segmen gaya (Pria, Wanita, atau Wanita Berhijab), lalu biarkan AI menyusun outfit beserta visualisasi Manekin 3D dan saran palet warna.
+        </p>
+
+        <div class="features">
+          <div class="pill-info">
+            <strong>Manekin 3D 360°</strong>
+            <span>Postur maskulin &amp; feminin interaktif</span>
+          </div>
+          <div class="pill-info">
+            <strong>Zodiak &amp; Undertone</strong>
+            <span>Palet warna personal &amp; netral</span>
+          </div>
+          <div class="pill-info">
+            <strong>Sinkron Antar Perangkat</strong>
+            <span>Akun tersimpan aman di cloud</span>
+          </div>
+          <div class="pill-info">
+            <strong>Siap Pasang di HP</strong>
+            <span>Ringan tanpa lewat App Store</span>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="actions">
+          <a id="open-app-btn" href="../" class="btn btn-primary">
+            Buka Aplikasi AVÉRA &nearr;
+          </a>
+          <button id="install-btn" type="button" class="btn btn-secondary">
+            Pasang Aplikasi (PWA)
+          </button>
+        </div>
+        <p id="install-hint" class="hint">
+          Bisa dipasang langsung ke layar utama ponsel Android, iPhone, maupun laptop.
+        </p>
+      </section>
+
+      <!-- Kolom Kanan: QR Code Resmi (Otomatis & Bisa Diunduh) -->
+      <aside class="qr-box" aria-label="QR Code Akses Cepat AVÉRA">
+        <div id="qr-container" class="qr-frame">
+          <img src="./qrcode.svg" alt="QR Code AVÉRA" />
+        </div>
+        <h2 class="qr-title">Pindai untuk Mencoba</h2>
+        <p class="qr-sub">Arahkan kamera ponsel ke QR Code di atas untuk langsung membuka AVÉRA.</p>
+
+        <input
+          id="qr-url-input"
+          type="url"
+          class="url-field"
+          aria-label="Alamat URL tujuan QR Code"
+          value="https://avera.vercel.app"
+          placeholder="https://avera.vercel.app"
+        />
+
+        <div class="qr-actions">
+          <button id="download-qr-btn" type="button" class="btn btn-secondary">
+            Unduh QR (PNG)
+          </button>
+          <button id="copy-url-btn" type="button" class="btn btn-secondary">
+            Salin Link
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // ===================================================================
+    // 1. Generator QR Code ISO/IEC 18004 Murni (Offline, Tanpa Library)
+    // ===================================================================
+    const QR_VERSIONS_M = [
+      null,
+      [1, 26, 10, 1, 16, 0, 0, []],
+      [2, 44, 16, 1, 28, 0, 0, [6, 18]],
+      [3, 70, 26, 1, 44, 0, 0, [6, 22]],
+      [4, 100, 18, 2, 32, 0, 0, [6, 26]],
+      [5, 134, 24, 2, 43, 0, 0, [6, 30]],
+      [6, 172, 16, 4, 27, 0, 0, [6, 34]],
+      [7, 196, 18, 4, 31, 0, 0, [6, 22, 38]],
+      [8, 242, 22, 2, 38, 2, 39, [6, 24, 42]],
+    ];
+
+    const GF_EXP = new Uint8Array(512);
+    const GF_LOG = new Uint8Array(256);
+    (function initGf() {
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    })();
+
+    function gfMul(a, b) {
+      return a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    }
+
+    function rsEncode(data, ecLen) {
+      let poly = [1];
+      for (let i = 0; i < ecLen; i++) {
+        const next = new Array(poly.length + 1).fill(0);
+        const root = GF_EXP[i];
+        for (let j = 0; j < poly.length; j++) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= gfMul(poly[j], root);
+        }
+        poly = next;
+      }
+      const rem = new Uint8Array(ecLen);
+      for (let i = 0; i < data.length; i++) {
+        const factor = data[i] ^ rem[0];
+        rem.copyWithin(0, 1);
+        rem[ecLen - 1] = 0;
+        for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(poly[j + 1], factor);
+      }
+      return rem;
+    }
+
+    function makeQrMatrix(text) {
+      const bytes = new TextEncoder().encode(text);
+      let spec = null;
+      for (let v = 1; v <= 8; v++) {
+        const s = QR_VERSIONS_M[v];
+        const cap = s[3] * s[4] + s[5] * s[6];
+        if (12 + bytes.length * 8 <= cap * 8) { spec = s; break; }
+      }
+      if (!spec) return null;
+
+      const [ver, , ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data, align] = spec;
+      const totalDataCw = g1Blocks * g1Data + g2Blocks * g2Data;
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+      };
+      pushBits(4, 4);
+      pushBits(bytes.length, 8);
+      for (const b of bytes) pushBits(b, 8);
+      pushBits(0, Math.min(4, totalDataCw * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const dataCw = new Uint8Array(totalDataCw);
+      for (let i = 0; i < bits.length / 8; i++) {
+        let val = 0;
+        for (let b = 0; b < 8; b++) val = (val << 1) | bits[i * 8 + b];
+        dataCw[i] = val;
+      }
+      const pad = [0xec, 0x11];
+      for (let i = bits.length / 8, p = 0; i < totalDataCw; i++, p ^= 1) dataCw[i] = pad[p];
+
+      const dataBlocks = [], ecBlocks = [];
+      let off = 0;
+      for (let i = 0; i < g1Blocks; i++) {
+        const blk = dataCw.slice(off, off + g1Data); off += g1Data;
+        dataBlocks.push(blk); ecBlocks.push(rsEncode(blk, ecPerBlock));
+      }
+      for (let i = 0; i < g2Blocks; i++) {
+        const blk = dataCw.slice(off, off + g2Data); off += g2Data;
+        dataBlocks.push(blk); ecBlocks.push(rsEncode(blk, ecPerBlock));
+      }
+
+      const finalCw = [];
+      const maxD = Math.max(g1Data, g2Data);
+      for (let i = 0; i < maxD; i++) for (const blk of dataBlocks) if (i < blk.length) finalCw.push(blk[i]);
+      for (let i = 0; i < ecPerBlock; i++) for (const blk of ecBlocks) finalCw.push(blk[i]);
+
+      const size = ver * 4 + 17;
+      const modules = Array.from({ length: size }, () => new Uint8Array(size));
+      const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+      const setFunc = (r, c, d) => {
+        if (r >= 0 && r < size && c >= 0 && c < size) { modules[r][c] = d ? 1 : 0; isFunc[r][c] = 1; }
+      };
+      const finder = (t, l) => {
+        for (let dr = -1; dr <= 7; dr++)
+          for (let dc = -1; dc <= 7; dc++)
+            setFunc(t + dr, l + dc, dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 &&
+              (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)));
+      };
+      finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) { setFunc(6, i, i % 2 === 0); setFunc(i, 6, i % 2 === 0); }
+      for (const r of align) for (const c of align) {
+        if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
+        for (let dr = -2; dr <= 2; dr++)
+          for (let dc = -2; dc <= 2; dc++) setFunc(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+      }
+      setFunc(4 * ver + 9, 8, true);
+      for (let i = 0; i < 9; i++) { if (!isFunc[8][i]) setFunc(8, i, false); if (!isFunc[i][8]) setFunc(i, 8, false); }
+      for (let i = 0; i < 8; i++) {
+        if (!isFunc[8][size - 1 - i]) setFunc(8, size - 1 - i, false);
+        if (!isFunc[size - 1 - i][8]) setFunc(size - 1 - i, 8, false);
+      }
+      if (ver >= 7) {
+        let rem = ver;
+        for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+        const vb = (ver << 12) | rem;
+        for (let i = 0; i < 18; i++) {
+          const b = ((vb >>> i) & 1) === 1, a = size - 11 + (i % 3), k = Math.floor(i / 3);
+          setFunc(k, a, b); setFunc(a, k, b);
+        }
+      }
+
+      let bitIdx = 0;
+      const totalBits = finalCw.length * 8;
+      for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let vert = 0; vert < size; vert++) {
+          for (let j = 0; j < 2; j++) {
+            const c = right - j;
+            const upward = ((right + 1) & 2) === 0;
+            const r = upward ? size - 1 - vert : vert;
+            if (!isFunc[r][c] && bitIdx < totalBits) {
+              modules[r][c] = ((finalCw[bitIdx >>> 3] >>> (7 - (bitIdx & 7))) & 1);
+              bitIdx++;
+            }
+          }
+        }
+      }
+
+      const writeFormat = (grid, mask) => {
+        const data = mask; // ECC M = 00
+        let rem = data << 10;
+        for (let i = 14; i >= 10; i--) if ((rem >>> i) & 1) rem ^= 0x537 << (i - 10);
+        const b15 = ((data << 10) | rem) ^ 0x5412;
+        const bit = (i) => (b15 >>> i) & 1;
+        grid[8][0] = bit(14); grid[8][1] = bit(13); grid[8][2] = bit(12);
+        grid[8][3] = bit(11); grid[8][4] = bit(10); grid[8][5] = bit(9);
+        grid[8][7] = bit(8);  grid[8][8] = bit(7);  grid[7][8] = bit(6);
+        grid[5][8] = bit(5);  grid[4][8] = bit(4);  grid[3][8] = bit(3);
+        grid[2][8] = bit(2);  grid[1][8] = bit(1);  grid[0][8] = bit(0);
+        for (let i = 0; i < 7; i++) grid[size - 1 - i][8] = bit(14 - i);
+        for (let i = 0; i < 8; i++) grid[8][size - 8 + i] = bit(7 - i);
+      };
+
+      const maskFn = (m, r, c) => {
+        if (m === 0) return (r + c) % 2 === 0;
+        if (m === 1) return r % 2 === 0;
+        if (m === 2) return c % 3 === 0;
+        if (m === 3) return (r + c) % 3 === 0;
+        if (m === 4) return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        if (m === 5) return ((r * c) % 2) + ((r * c) % 3) === 0;
+        if (m === 6) return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+        return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+      };
+
+      let best = null, bestSc = Infinity;
+      for (let m = 0; m < 8; m++) {
+        const g = modules.map((row) => Uint8Array.from(row));
+        for (let r = 0; r < size; r++)
+          for (let c = 0; c < size; c++) if (!isFunc[r][c] && maskFn(m, r, c)) g[r][c] ^= 1;
+        writeFormat(g, m);
+        let sc = 0;
+        for (let r = 0; r < size; r++) {
+          let run = 1;
+          for (let c = 1; c < size; c++) {
+            if (g[r][c] === g[r][c - 1]) { run++; if (run === 5) sc += 3; else if (run > 5) sc++; } else run = 1;
+          }
+        }
+        if (sc < bestSc) { bestSc = sc; best = g; }
+      }
+      return best;
+    }
+
+    const qrContainer = document.getElementById("qr-container");
+    const urlInput = document.getElementById("qr-url-input");
+    const openBtn = document.getElementById("open-app-btn");
+    const downloadBtn = document.getElementById("download-qr-btn");
+    const copyBtn = document.getElementById("copy-url-btn");
+
+    // Otomatis gunakan domain live bila halaman ini dibuka lewat Vercel / web server.
+    if (location.protocol === "https:" || location.protocol === "http:") {
+      const appRoot = new URL("../", location.href).href;
+      urlInput.value = appRoot;
+      openBtn.href = appRoot;
+    }
+
+    let currentMatrix = null;
+
+    function renderQr(urlText) {
+      const clean = urlText.trim() || "https://avera.vercel.app";
+      const matrix = makeQrMatrix(clean);
+      if (!matrix) return;
+      currentMatrix = matrix;
+      const margin = 4;
+      const n = matrix.length;
+      const total = n + margin * 2;
+      let d = "";
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (matrix[r][c]) d += `M${c + margin},${r + margin}h1v1h-1z`;
+        }
+      }
+      qrContainer.innerHTML =
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="QR Code AVÉRA">` +
+        `<rect width="${total}" height="${total}" rx="2" fill="#F8F1E3"/>` +
+        `<path d="${d}" fill="#442D1C"/></svg>`;
+    }
+
+    renderQr(urlInput.value);
+    urlInput.addEventListener("input", () => {
+      const val = urlInput.value.trim();
+      if (val) openBtn.href = val;
+      renderQr(val);
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      if (!currentMatrix) return;
+      const margin = 4, scale = 16;
+      const n = currentMatrix.length;
+      const size = (n + margin * 2) * scale;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#F8F1E3";
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = "#442D1C";
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (currentMatrix[r][c]) {
+            ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+          }
+        }
+      }
+      const a = document.createElement("a");
+      a.download = "qrcode-avera.png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(urlInput.value.trim());
+        const old = copyBtn.textContent;
+        copyBtn.textContent = "Tersalin!";
+        setTimeout(() => { copyBtn.textContent = old; }, 1800);
+      } catch {}
+    });
+
+    // ===================================================================
+    // 2. Registrasi Service Worker & Tombol Install PWA
+    // ===================================================================
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("install-btn");
+    const installHint = document.getElementById("install-hint");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installHint.textContent = "Perangkatmu siap memasang AVÉRA sebagai aplikasi!";
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        installHint.textContent =
+          "Cara pasang manual: di Chrome/Android buka menu titik tiga ⋮ → 'Tambahkan ke Layar Utama' (di iPhone Safari: ketuk tombol Bagikan → 'Add to Home Screen').";
+      }
+    });
+  </script>
+</body>
+</html>

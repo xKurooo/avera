@@ -4,7 +4,7 @@
 // Tautan "Statistik" untuk admin ditambahkan di Fase B4.
 
 import { useState } from "react";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, QrCode, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { copy } from "@/lib/copy";
 
@@ -40,6 +40,14 @@ export default function AccountBar({ email, onError }: AccountBarProps) {
         <UserRound size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
         <span className="max-w-[140px] truncate lg:max-w-[180px]">{email}</span>
       </span>
+      <a
+        href="/pwa/index.html"
+        title={copy.auth.pwaQrLabel}
+        aria-label={copy.auth.pwaQrLabel}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-cocoa hover:bg-cocoa/10"
+      >
+        <QrCode size={17} strokeWidth={1.6} aria-hidden="true" />
+      </a>
       <button
         type="button"
         onClick={handleLogout}

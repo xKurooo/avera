@@ -37,6 +37,7 @@ export const copy = {
     errorNetwork: "Tidak bisa terhubung. Periksa koneksimu lalu coba lagi.",
     errorGeneric: "Terjadi kendala. Coba lagi sebentar lagi.",
     accountLabel: "Akun",
+    pwaQrLabel: "Buka QR Code & Portal PWA",
   },
 
   tabs: {

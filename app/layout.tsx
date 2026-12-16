@@ -20,6 +20,15 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: copy.brand,
   description: copy.metaDescription,
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: copy.brand,
+  },
+  icons: {
+    apple: "/pwa/icon-192.png",
+  },
 };
 
 export const viewport: Viewport = {

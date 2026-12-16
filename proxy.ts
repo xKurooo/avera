@@ -34,8 +34,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Lewati berkas statis dan gambar agar tidak memperlambat.
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // Lewati berkas statis, gambar, dan paket PWA agar tidak memperlambat.
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|pwa/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
 

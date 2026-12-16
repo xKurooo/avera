@@ -71,6 +71,9 @@ export default function Home() {
   // Gerbang login: dengarkan perubahan sesi Supabase. Event pertama (INITIAL_SESSION) langsung
   // memberi tahu apakah pengguna sudah masuk, termasuk setelah refresh.
   useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
     const { data } = createClient().auth.onAuthStateChange((_event, current) => {
       setSession(
         current?.user
