@@ -25,25 +25,25 @@
       --ivory: #F8F1E3;
       --olive-deep: #5F5A3A;
       --line: rgba(255, 255, 255, 0.64);
-      /* Putih-krem lembut transparan natural ala halaman Login (transparansi diturunkan sedikit agar lebih teduh) */
+      /* Putih-krem lembut yang lebih bening & tembus pandang secara natural (tanpa saturasi mencolok) */
       --glass-surface: linear-gradient(
         140deg,
-        rgba(255, 254, 250, 0.60) 0%,
-        rgba(250, 244, 234, 0.42) 52%,
-        rgba(245, 236, 222, 0.50) 100%
+        rgba(255, 254, 250, 0.32) 0%,
+        rgba(250, 244, 234, 0.16) 52%,
+        rgba(245, 236, 222, 0.24) 100%
       );
       --glass-shadow:
         inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
         inset 1.5px 0 1px rgba(255, 255, 255, 0.52),
         inset 0 -1.5px 2px rgba(255, 255, 255, 0.34),
-        inset 0 0 26px rgba(255, 250, 242, 0.24),
+        inset 0 0 26px rgba(255, 250, 242, 0.20),
         0 22px 52px rgba(62, 40, 22, 0.14),
         0 4px 14px rgba(62, 40, 22, 0.06);
-      --blur: 22px;
+      --blur: 15px;
     }
 
     @media (max-width: 640px) {
-      :root { --blur: 16px; }
+      :root { --blur: 12px; }
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -144,8 +144,8 @@
       border-radius: 32px;
       padding: 24px;
       background: var(--glass-surface);
-      -webkit-backdrop-filter: blur(var(--blur)) saturate(118%);
-      backdrop-filter: blur(var(--blur)) saturate(118%);
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(114%);
+      backdrop-filter: blur(var(--blur)) saturate(114%);
       border: 1px solid var(--line);
       box-shadow: var(--glass-shadow);
     }
@@ -226,18 +226,18 @@
       gap: 10px;
     }
 
-    /* Sub-kapsul kaca putih-krem tipis lembut */
+    /* Sub-kapsul kaca putih-krem super tipis & bening */
     .pill-info,
     .qr-box {
       background: linear-gradient(
         135deg,
-        rgba(255, 254, 250, 0.34) 0%,
-        rgba(250, 244, 235, 0.20) 100%
+        rgba(255, 254, 250, 0.16) 0%,
+        rgba(250, 244, 235, 0.08) 100%
       );
-      border: 1px solid rgba(255, 255, 255, 0.60);
+      border: 1px solid rgba(255, 255, 255, 0.54);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.80),
-        0 6px 18px rgba(68, 45, 28, 0.05);
+        inset 0 1px 0 rgba(255, 255, 255, 0.76),
+        0 6px 18px rgba(68, 45, 28, 0.04);
     }
 
     .pill-info {
@@ -793,13 +793,13 @@
                 .forEach((k) => caches.delete(k));
             });
           }
-          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v5")) {
-            sessionStorage.setItem("avera_pwa_sw_cleared_v5", "1");
+          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v6")) {
+            sessionStorage.setItem("avera_pwa_sw_cleared_v6", "1");
             location.reload();
           }
         });
       } else if (location.protocol === "https:") {
-        navigator.serviceWorker.register("./sw.js?v=5").then((reg) => {
+        navigator.serviceWorker.register("./sw.js?v=6").then((reg) => {
           reg.update();
         }).catch(() => {});
       }
