@@ -645,17 +645,6 @@
           <textarea id="fb-comment" class="form-control" maxlength="300" placeholder="Tulis kesanmu setelah mencoba AVÉRA..."></textarea>
         </div>
 
-        <details class="gas-config">
-          <summary>Pengaturan Web App URL (Code.gs)</summary>
-          <input
-            id="gas-url-input"
-            type="url"
-            class="form-control"
-            style="margin-top: 6px; font-size: 12.5px;"
-            placeholder="https://script.google.com/macros/s/.../exec"
-          />
-        </details>
-
         <p id="fb-status" class="status-note" aria-live="polite"></p>
 
         <div class="actions" style="margin-top: 14px;">
@@ -972,13 +961,13 @@
                 .forEach((k) => caches.delete(k));
             });
           }
-          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v7")) {
-            sessionStorage.setItem("avera_pwa_sw_cleared_v7", "1");
+          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v8")) {
+            sessionStorage.setItem("avera_pwa_sw_cleared_v8", "1");
             location.reload();
           }
         });
       } else if (location.protocol === "https:") {
-        navigator.serviceWorker.register("./sw.js?v=7").then((reg) => {
+        navigator.serviceWorker.register("./sw.js?v=8").then((reg) => {
           reg.update();
         }).catch(() => {});
       }
@@ -988,16 +977,8 @@
     // 3. Integrasi Google Apps Script (public/pwa/Code.gs)
     //    Mencatat log aktivitas anonim & ulasan pengguna ke Google Sheets
     // ===================================================================
-    // Tempelkan Web App URL hasil Deploy Code.gs di sini (opsional; bisa juga ditempel dari dialog Ulasan):
-    const DEFAULT_GAS_WEB_APP_URL = "";
-
-    function getGasUrl() {
-      try {
-        return (sessionStorage.getItem("avera_gas_url") || DEFAULT_GAS_WEB_APP_URL || "").trim();
-      } catch {
-        return DEFAULT_GAS_WEB_APP_URL;
-      }
-    }
+    const GAS_WEB_APP_URL =
+      "https://script.google.com/macros/s/AKfycbwnOdG2YLUf2B7UpiBdretD53wUmvxPRJX-NjH9P7PIyXYAa-GciRniZ5PxPl8jdfVo/exec";
 
     function detectDeviceLabel() {
       const ua = navigator.userAgent || "";
@@ -1009,9 +990,8 @@
     }
 
     function sendToAppsScript(payload) {
-      const endpoint = getGasUrl();
-      if (!endpoint) return Promise.resolve({ mode: "demo" });
-      return fetch(endpoint, {
+      if (!GAS_WEB_APP_URL) return Promise.resolve({ mode: "demo" });
+      return fetch(GAS_WEB_APP_URL, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -1047,10 +1027,7 @@
     const cancelFbBtn = document.getElementById("cancel-feedback-btn");
     const fbForm = document.getElementById("feedback-form");
     const fbStatus = document.getElementById("fb-status");
-    const gasUrlInput = document.getElementById("gas-url-input");
     const submitFbBtn = document.getElementById("submit-feedback-btn");
-
-    gasUrlInput.value = getGasUrl();
 
     function closeFeedbackModal() {
       fbModal.hidden = true;
@@ -1068,11 +1045,6 @@
 
     fbForm.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const customUrl = gasUrlInput.value.trim();
-      if (customUrl) {
-        try { sessionStorage.setItem("avera_gas_url", customUrl); } catch {}
-      }
-
       const name = document.getElementById("fb-name").value.trim() || "Pengunjung Anonim";
       const segment = document.getElementById("fb-segment").value;
       const rating = Number(document.getElementById("fb-rating").value) || 5;
@@ -1087,7 +1059,7 @@
       fbStatus.textContent = "Mengirim ulasan...";
 
       try {
-        const res = await sendToAppsScript({
+        await sendToAppsScript({
           type: "feedback",
           name: name,
           segment: segment,
@@ -1096,12 +1068,9 @@
           source: "Portal PWA",
         });
         document.getElementById("fb-comment").value = "";
-        fbStatus.textContent =
-          res.mode === "connected"
-            ? "Terima kasih! Ulasanmu sudah tercatat di Google Sheets AVÉRA."
-            : "Terima kasih! Ulasan tercatat (tempelkan Web App URL Code.gs untuk sinkron langsung ke Google Sheets).";
+        fbStatus.textContent = "Terima kasih! Ulasanmu sudah tercatat di Google Sheets AVÉRA.";
       } catch {
-        fbStatus.textContent = "Gagal mengirim ulasan. Periksa kembali koneksi atau tautan Web App.";
+        fbStatus.textContent = "Gagal mengirim ulasan. Periksa kembali koneksi internetmu.";
       } finally {
         submitFbBtn.disabled = false;
       }
