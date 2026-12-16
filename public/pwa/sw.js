@@ -1,9 +1,11 @@
 // Service Worker untuk paket PWA mandiri AVÉRA (public/pwa/)
-const CACHE_NAME = "avera-pwa-portal-v2";
+const CACHE_NAME = "avera-pwa-portal-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./bg-avera.jpg",
+  "./logo-avera.svg",
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
