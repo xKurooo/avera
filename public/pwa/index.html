@@ -394,6 +394,114 @@
       font-size: 13px;
     }
 
+    /* Tautan kecil pembuka dialog ulasan (terhubung ke Google Apps Script Code.gs) */
+    .feedback-trigger {
+      margin-top: 8px;
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      min-height: 36px;
+      color: var(--cocoa);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .feedback-trigger:hover { opacity: 1; }
+
+    /* Dialog Liquid Glass untuk Ulasan Pengguna -> Google Sheets (Code.gs) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(54, 35, 20, 0.34);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 28px;
+      padding: 24px;
+      background: linear-gradient(
+        140deg,
+        rgba(255, 253, 249, 0.86) 0%,
+        rgba(245, 235, 218, 0.76) 100%
+      );
+      -webkit-backdrop-filter: blur(24px) saturate(130%);
+      backdrop-filter: blur(24px) saturate(130%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: var(--glass-shadow);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-title {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-weight: 400;
+      font-size: 28px;
+      line-height: 1.15;
+    }
+    .close-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      background: rgba(255, 253, 249, 0.65);
+      color: var(--cocoa);
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .form-group { margin-top: 12px; }
+    .form-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    .form-control {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(255, 252, 246, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.76);
+      color: var(--cocoa);
+      font-family: inherit;
+      font-size: 14px;
+    }
+    textarea.form-control {
+      min-height: 76px;
+      resize: vertical;
+    }
+    .gas-config {
+      margin-top: 12px;
+      font-size: 12px;
+      opacity: 0.88;
+    }
+    .gas-config summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .status-note {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation: none !important;
@@ -460,6 +568,9 @@
         <p id="install-hint" class="hint">
           Bisa dipasang langsung ke layar utama ponsel Android, iPhone, maupun laptop.
         </p>
+        <button id="open-feedback-btn" type="button" class="feedback-trigger">
+          Kirim Ulasan &amp; Masukan Pengujian
+        </button>
       </section>
 
       <!-- Kolom Kanan: QR Code Resmi (Otomatis & Bisa Diunduh) -->
@@ -490,6 +601,74 @@
       </aside>
     </div>
   </main>
+
+  <!-- Dialog Ulasan Pengguna yang terhubung ke Google Apps Script (public/pwa/Code.gs) -->
+  <div id="feedback-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="feedback-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="feedback-title" class="modal-title">Ulasan Pengujian AVÉRA</h2>
+        <button id="close-feedback-btn" type="button" class="close-btn" aria-label="Tutup dialog">&times;</button>
+      </div>
+      <p style="font-size: 13px; opacity: 0.85; margin-top: 4px;">
+        Masukanmu otomatis direkap ke Google Sheets tim manajemen melalui Google Apps Script (<code>Code.gs</code>).
+      </p>
+
+      <form id="feedback-form">
+        <div class="form-group">
+          <label for="fb-name" class="form-label">Nama / Inisial</label>
+          <input id="fb-name" type="text" class="form-control" maxlength="60" placeholder="Contoh: Raka P." />
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 10px;">
+          <div class="form-group">
+            <label for="fb-segment" class="form-label">Segmen Gaya</label>
+            <select id="fb-segment" class="form-control">
+              <option value="Wanita">Wanita</option>
+              <option value="Wanita Berhijab">Wanita Berhijab</option>
+              <option value="Pria">Pria</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fb-rating" class="form-label">Rating (1-5)</label>
+            <select id="fb-rating" class="form-control">
+              <option value="5">5 - Sangat Suka</option>
+              <option value="4">4 - Bagus</option>
+              <option value="3">3 - Cukup</option>
+              <option value="2">2 - Kurang</option>
+              <option value="1">1 - Perlu Revisi</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fb-comment" class="form-label">Masukan Singkat</label>
+          <textarea id="fb-comment" class="form-control" maxlength="300" placeholder="Tulis kesanmu setelah mencoba AVÉRA..."></textarea>
+        </div>
+
+        <details class="gas-config">
+          <summary>Pengaturan Web App URL (Code.gs)</summary>
+          <input
+            id="gas-url-input"
+            type="url"
+            class="form-control"
+            style="margin-top: 6px; font-size: 12.5px;"
+            placeholder="https://script.google.com/macros/s/.../exec"
+          />
+        </details>
+
+        <p id="fb-status" class="status-note" aria-live="polite"></p>
+
+        <div class="actions" style="margin-top: 14px;">
+          <button id="submit-feedback-btn" type="submit" class="btn btn-primary">
+            Kirim Ulasan
+          </button>
+          <button id="cancel-feedback-btn" type="button" class="btn btn-secondary">
+            Tutup
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script>
     // ===================================================================
@@ -793,17 +972,140 @@
                 .forEach((k) => caches.delete(k));
             });
           }
-          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v6")) {
-            sessionStorage.setItem("avera_pwa_sw_cleared_v6", "1");
+          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v7")) {
+            sessionStorage.setItem("avera_pwa_sw_cleared_v7", "1");
             location.reload();
           }
         });
       } else if (location.protocol === "https:") {
-        navigator.serviceWorker.register("./sw.js?v=6").then((reg) => {
+        navigator.serviceWorker.register("./sw.js?v=7").then((reg) => {
           reg.update();
         }).catch(() => {});
       }
     }
+
+    // ===================================================================
+    // 3. Integrasi Google Apps Script (public/pwa/Code.gs)
+    //    Mencatat log aktivitas anonim & ulasan pengguna ke Google Sheets
+    // ===================================================================
+    // Tempelkan Web App URL hasil Deploy Code.gs di sini (opsional; bisa juga ditempel dari dialog Ulasan):
+    const DEFAULT_GAS_WEB_APP_URL = "";
+
+    function getGasUrl() {
+      try {
+        return (sessionStorage.getItem("avera_gas_url") || DEFAULT_GAS_WEB_APP_URL || "").trim();
+      } catch {
+        return DEFAULT_GAS_WEB_APP_URL;
+      }
+    }
+
+    function detectDeviceLabel() {
+      const ua = navigator.userAgent || "";
+      if (/Android/i.test(ua)) return "Android Mobile";
+      if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iOS";
+      if (/Windows/i.test(ua)) return "Windows";
+      if (/Mac/i.test(ua)) return "macOS";
+      return "Web Browser";
+    }
+
+    function sendToAppsScript(payload) {
+      const endpoint = getGasUrl();
+      if (!endpoint) return Promise.resolve({ mode: "demo" });
+      return fetch(endpoint, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      }).then(() => ({ mode: "connected" }));
+    }
+
+    function logPwaActivity(activityName) {
+      sendToAppsScript({
+        type: "log",
+        activity: activityName,
+        device: detectDeviceLabel(),
+        source: "pwa/index.html",
+      }).catch(() => {});
+    }
+
+    // Catat kunjungan portal sekali per sesi tab
+    try {
+      if (!sessionStorage.getItem("avera_visit_logged")) {
+        sessionStorage.setItem("avera_visit_logged", "1");
+        logPwaActivity("kunjungan_portal");
+      }
+    } catch {}
+
+    openBtn.addEventListener("click", () => logPwaActivity("klik_buka_aplikasi"));
+    downloadBtn.addEventListener("click", () => logPwaActivity("unduh_qr_code"));
+    copyBtn.addEventListener("click", () => logPwaActivity("salin_tautan"));
+
+    // Kontrol Dialog Ulasan Pengguna
+    const fbModal = document.getElementById("feedback-modal");
+    const openFbBtn = document.getElementById("open-feedback-btn");
+    const closeFbBtn = document.getElementById("close-feedback-btn");
+    const cancelFbBtn = document.getElementById("cancel-feedback-btn");
+    const fbForm = document.getElementById("feedback-form");
+    const fbStatus = document.getElementById("fb-status");
+    const gasUrlInput = document.getElementById("gas-url-input");
+    const submitFbBtn = document.getElementById("submit-feedback-btn");
+
+    gasUrlInput.value = getGasUrl();
+
+    function closeFeedbackModal() {
+      fbModal.hidden = true;
+      fbStatus.textContent = "";
+    }
+
+    openFbBtn.addEventListener("click", () => {
+      fbModal.hidden = false;
+    });
+    closeFbBtn.addEventListener("click", closeFeedbackModal);
+    cancelFbBtn.addEventListener("click", closeFeedbackModal);
+    fbModal.addEventListener("click", (ev) => {
+      if (ev.target === fbModal) closeFeedbackModal();
+    });
+
+    fbForm.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const customUrl = gasUrlInput.value.trim();
+      if (customUrl) {
+        try { sessionStorage.setItem("avera_gas_url", customUrl); } catch {}
+      }
+
+      const name = document.getElementById("fb-name").value.trim() || "Pengunjung Anonim";
+      const segment = document.getElementById("fb-segment").value;
+      const rating = Number(document.getElementById("fb-rating").value) || 5;
+      const comment = document.getElementById("fb-comment").value.trim();
+
+      if (!comment) {
+        fbStatus.textContent = "Tuliskan masukan singkat terlebih dahulu ya.";
+        return;
+      }
+
+      submitFbBtn.disabled = true;
+      fbStatus.textContent = "Mengirim ulasan...";
+
+      try {
+        const res = await sendToAppsScript({
+          type: "feedback",
+          name: name,
+          segment: segment,
+          rating: rating,
+          comment: comment,
+          source: "Portal PWA",
+        });
+        document.getElementById("fb-comment").value = "";
+        fbStatus.textContent =
+          res.mode === "connected"
+            ? "Terima kasih! Ulasanmu sudah tercatat di Google Sheets AVÉRA."
+            : "Terima kasih! Ulasan tercatat (tempelkan Web App URL Code.gs untuk sinkron langsung ke Google Sheets).";
+      } catch {
+        fbStatus.textContent = "Gagal mengirim ulasan. Periksa kembali koneksi atau tautan Web App.";
+      } finally {
+        submitFbBtn.disabled = false;
+      }
+    });
 
     let deferredPrompt = null;
     const installBtn = document.getElementById("install-btn");
@@ -816,6 +1118,7 @@
     });
 
     installBtn.addEventListener("click", async () => {
+      logPwaActivity("klik_install_aplikasi");
       if (deferredPrompt) {
         deferredPrompt.prompt();
         await deferredPrompt.userChoice;
