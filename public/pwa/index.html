@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="AVÉRA" />
   <meta name="description" content="AVÉRA — Padu padan outfit harian dari isi lemarimu berbasis AI, zodiak, dan undertone." />
   <title>AVÉRA — Portal PWA &amp; QR Code</title>
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23442D1C'/%3E%3Cpath d='M35 12.5L42 8.8' stroke='%23E8D1A7' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M31 16L16.5 50.5H21.8L31 27.8L40.2 50.5H45.5L31 16Z' fill='%23F8F1E3'/%3E%3Cpath d='M31 32.2C31.6 36.1 33.1 37.6 37 38.2C33.1 38.8 31.6 40.3 31 44.2C30.4 40.3 28.9 38.8 25 38.2C28.9 37.6 30.4 36.1 31 32.2Z' fill='%23E8D1A7'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,7 +68,7 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Latar & selubung krem lembut persis halaman Login (app/globals.css) */
+    /* Latar lokal (di dalam folder ZIP) + fallback otomatis ke aset live Vercel bila index.html dibuka sendirian */
     .dune {
       position: fixed;
       inset: 0;
@@ -76,7 +76,10 @@
       pointer-events: none;
       overflow: hidden;
       background-color: var(--batter);
-      background-image: url("./bg-avera.jpg"), url("../bg-avera.jpg");
+      background-image:
+        url("./bg-avera.jpg"),
+        url("../bg-avera.jpg"),
+        url("https://avera-wheat.vercel.app/bg-avera.jpg");
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
@@ -184,10 +187,12 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.88),
         0 4px 12px rgba(68, 45, 28, 0.12);
     }
-    .capsule-logo img {
+    .capsule-logo img,
+    .capsule-logo svg {
       width: 100%;
       height: 100%;
       object-fit: contain;
+      display: block;
     }
     .brand-name {
       font-size: 12px;
@@ -522,8 +527,13 @@
       <!-- Kolom Kiri: Identitas Aplikasi & Tombol Install Aplikasi -->
       <section>
         <div class="brand-row">
-          <div class="capsule-logo">
-            <img src="./logo-avera.svg" onerror="this.src='./icon.svg'" alt="AVÉRA" />
+          <div class="capsule-logo" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+              <path d="M35 11.5L42 7.8" stroke="#84592B" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M31 15L16.5 49.5H21.8L31 26.8L40.2 49.5H45.5L31 15Z" fill="#442D1C" />
+              <path d="M31 31.2C31.6 35.1 33.1 36.6 37 37.2C33.1 37.8 31.6 39.3 31 43.2C30.4 39.3 28.9 37.8 25 37.2C28.9 36.6 30.4 35.1 31 31.2Z" fill="#84592B" />
+              <path d="M46 18.5C46.35 20.8 47.2 21.65 49.5 22C47.2 22.35 46.35 23.2 46 25.5C45.65 23.2 44.8 22.35 42.5 22C44.8 21.65 45.65 20.8 46 18.5Z" fill="#743014" />
+            </svg>
           </div>
           <div>
             <p class="brand-name">AVÉRA</p>
@@ -558,7 +568,7 @@
         <hr class="divider" />
 
         <div class="actions">
-          <a id="open-app-btn" href="../" class="btn btn-primary">
+          <a id="open-app-btn" href="https://avera-wheat.vercel.app/" class="btn btn-primary">
             Buka Aplikasi AVÉRA
           </a>
           <button id="install-btn" type="button" class="btn btn-secondary">
@@ -576,7 +586,7 @@
       <!-- Kolom Kanan: QR Code Resmi (Otomatis & Bisa Diunduh) -->
       <aside class="qr-box" aria-label="QR Code Akses Cepat AVÉRA">
         <div id="qr-container" class="qr-frame">
-          <img src="./qrcode.svg" alt="QR Code AVÉRA" />
+          <img src="./qrcode.svg" onerror="this.style.display='none'" alt="QR Code AVÉRA" />
         </div>
         <h2 class="qr-title">Pindai untuk Mencoba</h2>
         <p class="qr-sub">Arahkan kamera ponsel ke QR Code di atas untuk langsung membuka AVÉRA.</p>
@@ -864,12 +874,13 @@
 
     const LIVE_VERCEL_URL = "https://avera-wheat.vercel.app/";
 
-    // Saat dibuka di Vercel gunakan domain live; saat dibuka di localhost tetap tampilkan QR ke link Vercel resmi agar bisa langsung dipindai dari HP.
-    if (location.protocol === "https:") {
+    // Arahkan tombol Buka Aplikasi ke server Next.js lokal hanya jika berjalan di port 3000;
+    // selain itu (dibuka sebagai file HTML mandiri, ZIP, Live Server, atau Vercel) langsung sambungkan ke aplikasi live Vercel.
+    if (location.protocol === "https:" && location.hostname.endsWith("vercel.app")) {
       const appRoot = new URL("../", location.href).href;
       urlInput.value = appRoot;
       openBtn.href = appRoot;
-    } else if (location.protocol === "http:") {
+    } else if (location.protocol === "http:" && location.port === "3000") {
       openBtn.href = new URL("../", location.href).href;
       urlInput.value = LIVE_VERCEL_URL;
     } else {
@@ -961,13 +972,13 @@
                 .forEach((k) => caches.delete(k));
             });
           }
-          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v8")) {
-            sessionStorage.setItem("avera_pwa_sw_cleared_v8", "1");
+          if (hadSw && !sessionStorage.getItem("avera_pwa_sw_cleared_v9")) {
+            sessionStorage.setItem("avera_pwa_sw_cleared_v9", "1");
             location.reload();
           }
         });
       } else if (location.protocol === "https:") {
-        navigator.serviceWorker.register("./sw.js?v=8").then((reg) => {
+        navigator.serviceWorker.register("./sw.js?v=9").then((reg) => {
           reg.update();
         }).catch(() => {});
       }
